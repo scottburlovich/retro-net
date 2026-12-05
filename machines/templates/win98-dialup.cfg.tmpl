@@ -1,0 +1,45 @@
+# 86Box v6.0 config template — dial-up-only Win98 SE subscriber (plan Phase 1).
+# Render: sed "s#@MACHINE_DIR@#$HOME/RetroLab/machines/win98-dialup#g" > <dir>/86box.cfg
+# Keys from 86Box v6.0 src/config.c / machine_table.c / net_modem.c (@4fef696a). NO [Network] cards.
+# The hard disk is created in the settings dialog on first (sandboxed) run: IDE 0:0, ~2 GB dynamic VHD.
+[General]
+vid_renderer = qt_software
+scale = 2
+force_43 = 1
+
+[Machine]
+machine = tx97
+cpu_family = pentium_p55c
+cpu_speed = 233333333
+cpu_multi = 3.5
+cpu_use_dynarec = 1
+time_sync = local
+mem_size = 65536
+
+[Video]
+gfxcard = stealth64v_pci
+
+[Input devices]
+mouse_type = ps2
+
+[Sound]
+sndcard = sb16
+
+[Ports (COM & LPT)]
+serial1_enabled = 1
+serial2_enabled = 1
+serial2_device = modem
+
+# [VERIFY] instance suffix: 86Box rewrites this section name when settings are saved; confirm in the dialog.
+[Standard Hayes-compliant Modem #1]
+baudrate = 115200
+listen_port = 0
+telnet_mode = 0
+phonebook_file = @MACHINE_DIR@/phonebook.txt
+
+[Floppy and CD-ROM drives]
+fdd_01_type = 35_2hd
+fdd_02_type = none
+cdrom_01_parameters = 1, atapi
+cdrom_01_ide_channel = 1:0
+cdrom_01_speed = 32

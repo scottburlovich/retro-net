@@ -1,0 +1,8 @@
+(version 1)
+; Retro lab: 86Box may only reach the telephone transport (UTM hostfwd on 127.0.0.1:5401).
+; Blocks direct-dial to any other host/port, the built-in 0.0.0.0 SLIP (SLiRP host sockets),
+; DNS lookups, and the modem dial-in listener (no bind/inbound).
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:5401"))
+(allow network-outbound (remote unix-socket))

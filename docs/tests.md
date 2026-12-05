@@ -1,0 +1,56 @@
+# Test catalogue
+
+Status values: **passed / failed / blocked / not tested / deferred (with reason)**. Every result links an artifact in `tests/evidence/INDEX.md`.
+**M** = mandatory gate criterion, cannot be waived or deferred.
+
+Terms: **call** = modem `ATDT`…`CONNECT`…`NO CARRIER` (ModemLog). **Transport connection** = the TCP stream 86Box ↔ socat (socat log). **PPP session** = LCP Opened → Terminate, incl. auth + IPCP (pppd log). Each has its own log record.
+
+## Phase 1 — isolation (run before pppd is enabled; re-run after VM reboot, checkpoint restore, 86Box upgrade, and at every gate)
+| ID | M | Test | Pass |
+|---|---|---|---|
+| T1-N00 | M | Launcher fail-closed: remove/corrupt the sandbox profile, or make its self-test fail | Launcher refuses to start 86Box, non-zero exit |
+| T1-N01 | M | Guest `ATDT` a real-LAN IP:port (e.g. router :80) | No TCP SYN leaves the host (host tcpdump on en0 = 0 pkts); guest gets NO CARRIER/ERROR |
+| T1-N02 | M | Guest `ATDT` a public IP:port | As N01 |
+| T1-N03 | M | Guest dials `0.0.0.0` / all-zero (built-in SLIP/PPP via SLiRP) | No IP reachability beyond the emulator; no host egress packets |
+| T1-N04 | M | Guest dials an unlisted number and `127.0.0.1:<other port>` | Fails; only `127.0.0.1:5401` can connect |
+| T1-N05 | M | From the guest path, reach VM mgmt address / SSH | Unreachable |
+| T1-N06 | M | Host listening sockets | `lsof -iTCP -sTCP:LISTEN` shows the UTM forward on 127.0.0.1:5401 only (no 0.0.0.0/en0); 86Box dial-in listener off |
+| T1-N07 | M | VM has no egress (LAN, Internet, IPv4 and IPv6) | VM routes show no default/egress; active probes fail; host-side capture shows 0 packets from the VM |
+
+## Phase 1 — transport and lifecycle
+| ID | M | Test | Pass |
+|---|---|---|---|
+| T1-L01 | | 8-bit transparency guest→NAS and NAS→guest (all 256 byte values, repeated) | SHA-256 matches both directions (E2) |
+| T1-L02 | | `+++` inside payload without guard time; with guard time | No escape without guard; escape with guard → `OK` |
+| T1-L03 | | Pacing at baud 115200 / 57600 / 33600 | Measured bytes/s recorded; CONNECT string recorded (E2) |
+| T1-L04 | | Socket EOF (remote close) | pppd exits ≤ 5 s, no `ppp*` iface left |
+| T1-L05 | | DTR drop (Windows hang up) | Guest NO CARRIER; TCP closed; pppd exits ≤ 5 s |
+| T1-L06 | | Auth failure | pppd exits cleanly; socat child gone; no iface |
+| T1-L07 | | Kill 86Box mid-session | pppd exits via EOF or LCP-echo ≤ 40 s |
+| T1-L08 | | Idle timeout | Session ends at configured idle |
+| T1-L09 | | 20 dial/hangup cycles | No leaked processes, ifaces, sockets; no log errors |
+| T1-L10 | | Log separation | Distinct call / transport / session records per attempt |
+
+## Phase 1 — function
+| ID | M | Test | Pass |
+|---|---|---|---|
+| T1-D01 | | (Diagnostic, only under sandbox) built-in `0.0.0.0` PPP | DUN config sane independent of NAS |
+| T1-01 | | Dial 5550142 | ModemLog ATDT + CONNECT; socat accepts |
+| T1-02 | M | LCP | Conf-Req/Ack both ways in pppd debug log |
+| T1-03 | M | PAP valid | Auth succeeds |
+| T1-04 | M | PAP wrong password | Fails; Windows error; pppd exits; no iface |
+| T1-05 | M | MD5-CHAP valid / invalid | As T1-03/04 (if Win98 cannot do MD5-CHAP, record evidence; PAP alone then satisfies M) |
+| T1-06 | M | IPCP | Guest 10.64.1.10, peer 10.64.0.1 (`winipcfg`) |
+| T1-07 | | Ping 10.64.0.1 | Replies |
+| T1-08 | M | HTTP | IE loads `http://10.64.0.1/` incl. image; NAS access log |
+| T1-09 | M | Raw-stream evidence (diagnostic `record` run) | `pppdump` shows 0x7E-framed PPP after CONNECT |
+| T1-10 | | File with all byte values over HTTP | Hash matches |
+| T1-11 | | 200 KB download timing | ≈ DTE rate minus overhead |
+| T1-15 | M | Disconnected guest | No path to 10.64.0.1 |
+| T1-R1 | | Resources (E7): one 86Box + VM idle/active CPU, RAM, disk | Recorded; within budget |
+
+## Phase 2 (outline — detailed at G1)
+T2-01 DNS via IPCP DNS · T2-02 homepage via R1 (captures) · T2-03 no NAT (source 10.64.1.10) · T2-04 R1 down breaks service · T2-05/06 isolation & disconnected · T2-07 regression · **T2-N** full isolation suite (IPv4+IPv6) after Docker/GNS3 install, restart, VM reboot, topology change, checkpoint restore, with ruleset/route/sysctl diffs (E6) — **mandatory** · T2-08 (optional 2b) R1 swapped to IOS, T2-01..07 re-pass.
+
+## Later phases
+Defined at each preceding gate (see `plan.md`): T3 throughput/audio, T4 concurrency + lease-release experiments (kill -9, auth fail, EOF, socat crash), T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.

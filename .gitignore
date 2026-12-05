@@ -1,0 +1,21 @@
+# Never commit media, images, ROMs, captures, secrets or local paths
+local/
+.env*
+!*.example
+roms/
+*.iso
+*.img
+*.vhd
+*.VHD
+*.qcow2
+*.utm/
+*.bin
+*.image
+*.rec
+*.pcap
+*.pcapng
+tests/evidence/*
+!tests/evidence/INDEX.md
+.DS_Store
+__pycache__/
+*.pyc

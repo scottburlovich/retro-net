@@ -1,0 +1,20 @@
+# /etc/ppp/peers/retro-line — ISP1 line 1 (decision D5; candidate, validated by E3/E5)
+notty                # stdin/stdout = socat socketpair; implies local, nodetach, no lock
+nopersist
+require-pap          # Phase 1 start; switch to require-chap for T1-05. Never noauth.
+refuse-eap
+name retronas
+10.64.0.1:10.64.1.10
+noipv6
+nodefaultroute
+noproxyarp
+noccp                # Win98 MPPC/STAC unsupported by Linux pppd
+asyncmap 0
+lcp-echo-interval 10
+lcp-echo-failure 3
+idle 1800
+maxconnect 14400
+debug
+logfile /var/log/retro-isp/ppp-line1.log
+ipparam isp1-line1
+# record /var/log/retro-isp/line1.rec   # diagnostic runs only (T1-09); view: pppdump -p -a

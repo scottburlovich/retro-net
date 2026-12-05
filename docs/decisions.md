@@ -1,0 +1,84 @@
+# Decisions (short ADRs)
+
+Format: decision · why (evidence in `research.md`) · consequence/rollback. All approved by owner at G0 on 2026-12-04.
+
+## D1 — NAS in one arm64 Debian 13 VM `retrolab` (UTM, QEMU backend + HVF) · Accepted (G0, 2026-12-04)
+- Why: pppd needs Linux, the host is Apple Silicon, owner chose UTM. Emulated VLAN + port forwarding exist only in the QEMU backend.
+- Start at 2 vCPU / 1.5 GB / 16 GB qcow2. Resize from measurements.
+- Phase 2 adds gns3server + Docker to the same VM. If that turns out too tangled, split into a second VM.
+- Bundle at `~/RetroLab/vms/retrolab.utm`, built by `infrastructure/host/make-retrolab-utm.py` (UTM 4.5.3 scripting can't add a display or port forwards; the container blocks file access).
+- Rollback: restore an APFS-clone checkpoint (D8).
+
+## D2 — Transport = host `127.0.0.1:5401` → UTM hostfwd → VM socat → `pppd notty` · Accepted (G0, 2026-12-04)
+- VM NIC: **Emulated VLAN with "Isolate Guest from Host" on** (= QEMU `restrict=on`, no guest egress). Port forward host address **typed as `127.0.0.1`**: a blank field binds 0.0.0.0.
+- socat (candidate, validated in E3): `socat -dd -lf /var/log/retro-isp/socat-line1.log TCP-LISTEN:5401,bind=10.0.2.15,fork,max-children=1,backlog=1 EXEC:"/usr/sbin/pppd call retro-line"`, run as root by a systemd service.
+- pppd: `notty` (implies `local`, `nodetach`, no lock). `nopersist` kept as documentation. `noctty` does not exist.
+- socat stays unless a test shows a need for systemd socket activation.
+- Rejected: socat `pty,rawer`. Debian's `modem`/`lock`/`crtscts` defaults would then apply, and hangup becomes fragile.
+
+## D3 — Host isolation of 86Box: fail-closed `sandbox-exec` launcher · Accepted (G0, 2026-12-04) (pending E1)
+- Profile: `(allow default)(deny network*)(allow network-outbound (remote ip "localhost:5401"))`, plus the unix sockets the app needs (found in E1). No `network-bind`/`network-inbound`, so the dial-in listener is blocked as well. No DNS.
+- The launcher refuses to start 86Box if `sandbox-exec` is missing, the profile is missing or its checksum doesn't match, or its self-test fails. The self-test runs the profile with `nc`: connecting to `127.0.0.1:5402` and `1.1.1.1:80` must fail.
+- 86Box config: dial-in listen port 0, Telnet off, no NIC.
+- Limitation: `localhost:5401` is the only reachable endpoint, so nothing but the UTM forward may listen there. Test T1-N06 checks this.
+- Fallbacks in order: pf anchor with destination + port; LuLu per-app rules; 86Box inside a restricted arm64 Linux VM. Never filter on port alone.
+
+## D4 — 86Box pin v6.0 (universal macOS build); nightly only for Phase 1b/3 · Accepted (G0, 2026-12-04)
+- Why: v6.0 is the latest release. Sounds and PPP server are master-only.
+- The installed 4.0 is moved aside, not deleted. Phase 1b uses a separate nightly app copy and an APFS-cloned machine.
+
+## D5 — pppd options baseline (candidate, validated in E3/E5) · Accepted (G0, 2026-12-04)
+`/etc/ppp/peers/retro-line`:
+```text
+notty
+nopersist
+require-pap          # then require-chap (MD5)
+refuse-eap
+name retronas
+10.64.0.1:10.64.1.10
+noipv6
+nodefaultroute
+noproxyarp
+noccp                # Win98 MPPC/STAC unsupported
+asyncmap 0
+lcp-echo-interval 10
+lcp-echo-failure 3
+idle 1800
+maxconnect 14400
+debug
+logfile /var/log/retro-isp/ppp-line1.log
+ipparam isp1-line1
+# record /var/log/retro-isp/line1.rec   ← diagnostic runs only
+```
+- Never `noauth`. Credentials: synthetic `dialtest` user with a generated password in `local/secrets/`. Only `*.example` files are committed.
+
+## D6 — GNS3 server 2.2.62 (pipx) on arm64 Linux; GUI 2.2.62 macOS (Apple Silicon) · Accepted (G0, 2026-12-04) (Phase 2)
+- `[Server] host = <mgmt addr>`, `allow_remote_console = False`.
+- UDP tunnel ports always bind 0.0.0.0, so firewall them on non-mgmt interfaces.
+- The restricted Docker daemon config (`iptables/ip6tables/ip-forward:false`, `bridge:none`) is a **candidate** validated in E6, with IPv6 included.
+
+## D7 — Routers: FRR 10.7.1 container (arm64) for R1; IOS optional Phase 2b · Accepted (G0, 2026-12-04)
+- 2b uses one owner IOS image on dynamips ≥0.2.26 (arm64 JIT), built from source with approval.
+- Never blocks G2. No x86 appliances.
+- Image choice: GNS3-recommended IOS images (e.g. c2600 12.4(15)T14) are preferred over strict period-correct 12.0–12.2 releases (owner, 2026-12-04).
+
+## D8 — Checkpoints = APFS clones; storage limits · Accepted (G0, 2026-12-04)
+- Checkpoint (all machines stopped): `cp -c -R` of the `.utm` bundle and the 86Box machine dir into `~/RetroLab/checkpoints/<name>/`, plus a git tag.
+- Restore: move the live copy to `…/displaced/<timestamp>`, then clone the checkpoint back. Nothing is deleted without owner approval.
+- Limits: lab ≤ 20 GiB through Phase 2 (CoW growth measured with `du` at each gate). The guard refuses image or checkpoint creation below 100 GiB free (currently 141 GiB). Retention: last 3 + gate checkpoints.
+
+## D9 — Address / number plan · Accepted (G0, 2026-12-04)
+- Brief §6 unchanged, **except transport**: no 10.98.0.0/24. Transport = host loopback → VM slirp NIC 10.0.2.15.
+- Management (Phase 2 GNS3 API/console) = additional hostfwd on `127.0.0.1` (e.g. 3080 and a console range), bound to loopback only.
+- Phonebook key `5550142` (no hyphens). DUN dials exactly `5550142` with "Use area code and Dialing Properties" unticked.
+
+## D10 — pppd version: accept Debian 13 ppp 2.5.2 for Phase 1 · Accepted (G0, 2026-12-04): keep 2.5.2
+- Facts: 2.5.2 has open remote CVEs (CVE-2026-75883, -85495); the fixes are in ≥2.5.4.
+- Recommendation: accept for Phase 1. The only peer able to reach pppd is our own Win98 guest, through a loopback-only forward from a sandboxed process.
+- Revisit before Phase 4 (more guests) by building 2.5.5 from source in the VM, or by a Debian security update if one lands.
+- Alternative: build 2.5.5 now (adds an approval-gated build step to Phase 1).
+
+## D11 — VM install window · Accepted (G0, 2026-12-04)
+- During OS install and `apt`, the VM NIC has Isolate **off** (slirp NAT egress).
+- Afterwards Isolate is switched **on** and E4/T1-N07 prove there is no egress before anything else happens.
+- Any later package install reopens the window explicitly and re-runs the isolation suite.

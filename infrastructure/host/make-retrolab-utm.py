@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Build the retrolab UTM 4.5.3 bundle outside UTM's container (so it can be APFS-cloned for checkpoints).
+
+Why not AppleScript: UTM 4.5.3 scripting cannot add a display and rejects port-forward updates.
+Config keys/values come from UTM v4.5.3 Configuration/*.swift (@1e0e6b2), ConfigurationVersion 4.
+Usage: make-retrolab-utm.py [--dry-run] [--isolate] <bundle-path> <installer-iso|->
+Then: open -a UTM <bundle-path>
+"""
+import math, os, plistlib, random, shutil, struct, subprocess, sys, uuid
+
+def qcow2(path, size=16 * 1024**3, cb=16):
+    # Empty qcow2 v3, qemu-img layout: header, refcount table, refcount block, L1 table.
+    cs = 1 << cb
+    l1 = math.ceil(size / (cs * (cs // 8)))
+    hdr = struct.pack('>4sIQIIQIIQQIIQQQQII', b'QFI\xfb', 3, 0, 0, cb, size, 0, l1, 3*cs, cs, 1, 0, 0, 0, 0, 0, 4, 104)
+    with open(path, 'wb') as f:
+        f.write(hdr.ljust(cs, b'\0'))
+        f.write(struct.pack('>Q', 2*cs).ljust(cs, b'\0'))
+        f.write(struct.pack('>4H', 1, 1, 1, 1).ljust(cs, b'\0'))
+        f.write(b'\0' * cs)
+
+def config(iso_name, isolate):
+    u = lambda: str(uuid.uuid4()).upper()
+    pf = lambda h, g: {"Protocol": "TCP", "HostAddress": "127.0.0.1", "HostPort": h, "GuestPort": g}
+    drives = [{"ImageName": "disk.qcow2", "ImageType": "Disk", "Interface": "VirtIO", "InterfaceVersion": 0, "Identifier": u(), "ReadOnly": False}]
+    if iso_name:
+        drives.insert(0, {"ImageName": iso_name, "ImageType": "CD", "Interface": "USB", "InterfaceVersion": 0, "Identifier": u(), "ReadOnly": True})
+    return {
+        "Backend": "QEMU", "ConfigurationVersion": 4,
+        "Information": {"Name": "retrolab", "IconCustom": False, "Icon": "debian", "UUID": u(),
+                        "Notes": "Retro ISP NAS (repo retro-net, D1). Forwards on 127.0.0.1 only. Isolate ON outside install windows (D11)."},
+        "System": {"Architecture": "aarch64", "Target": "virt", "CPU": "default", "CPUFlagsAdd": [], "CPUFlagsRemove": [],
+                   "CPUCount": 2, "ForceMulticore": False, "MemorySize": 1536, "JITCacheSize": 0},
+        "QEMU": {"DebugLog": False, "UEFIBoot": True, "RNGDevice": True, "BalloonDevice": False, "TPMDevice": False,
+                 "Hypervisor": True, "TSO": False, "RTCLocalTime": False, "PS2Controller": False, "AdditionalArguments": []},
+        "Input": {"UsbBusSupport": "3.0", "UsbSharing": False, "MaximumUsbShare": 3},
+        "Sharing": {"DirectoryShareMode": "None", "DirectoryShareReadOnly": False, "ClipboardSharing": False},
+        "Display": [{"Hardware": "virtio-ramfb", "DynamicResolution": True, "UpscalingFilter": "Nearest",
+                     "DownscalingFilter": "Linear", "NativeResolution": False}],
+        "Drive": drives,
+        "Network": [{"Mode": "Emulated", "Hardware": "virtio-net-pci",
+                     "MacAddress": "52:54:00:%02X:%02X:%02X" % tuple(random.randrange(256) for _ in range(3)),
+                     "IsolateFromHost": isolate, "PortForward": [pf(5401, 5401), pf(2222, 22)]}],
+        "Serial": [{"Mode": "Ptty", "Target": "Auto"}],
+        "Sound": [],
+    }
+
+def main(argv):
+    dry = "--dry-run" in argv; isolate = "--isolate" in argv
+    args = [a for a in argv if not a.startswith("--")]
+    if len(args) != 2: sys.exit(__doc__)
+    bundle, iso = os.path.expanduser(args[0]), args[1]
+    if os.path.exists(bundle): sys.exit(f"refusing: {bundle} exists (never overwrite a VM)")
+    free = shutil.disk_usage(os.path.dirname(bundle) or ".").free / 1024**3
+    if free < 100: sys.exit(f"refusing: {free:.0f} GiB free < 100 GiB floor")
+    iso_name = None if iso == "-" else os.path.basename(iso)
+    cfg = config(iso_name, isolate)
+    if dry:
+        print(f"would create {bundle} (isolate={isolate}, iso={iso_name})"); return
+    data = os.path.join(bundle, "Data"); os.makedirs(data)
+    qcow2(os.path.join(data, "disk.qcow2"))
+    shutil.copy("/Applications/UTM.app/Contents/Resources/qemu/edk2-arm-vars.fd", os.path.join(data, "efi_vars.fd"))
+    if iso_name:
+        subprocess.run(["cp", "-c", iso, os.path.join(data, iso_name)], check=True)  # APFS clone: no extra space
+    with open(os.path.join(bundle, "config.plist"), "wb") as f:
+        plistlib.dump(cfg, f)
+    print(f"created {bundle}; register with: open -a UTM '{bundle}'")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

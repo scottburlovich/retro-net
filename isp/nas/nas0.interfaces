@@ -1,0 +1,6 @@
+# /etc/network/interfaces.d/nas0 — PPP local address for all lines (Debian ifupdown)
+auto nas0
+iface nas0 inet static
+    address 10.64.0.1/32
+    pre-up ip link add nas0 type dummy
+    post-down ip link del nas0

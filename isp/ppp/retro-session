@@ -1,0 +1,7 @@
+#!/bin/sh
+# Installed as /etc/ppp/ip-up.d/retro-session and /etc/ppp/ip-down.d/retro-session.
+# Session bookkeeping only (address is already fixed by IPCP). Args: iface tty speed local remote ipparam
+ev=up; case "$0" in *ip-down*) ev=down;; esac
+printf '{"ts":"%s","event":"%s","iface":"%s","local":"%s","remote":"%s","peer":"%s","ipparam":"%s","connect_time":"%s","bytes_sent":"%s","bytes_rcvd":"%s"}\n' \
+  "$(date -u +%FT%TZ)" "$ev" "$1" "$4" "$5" "${PEERNAME:-}" "$6" "${CONNECT_TIME:-}" "${BYTES_SENT:-}" "${BYTES_RCVD:-}" \
+  >> /var/log/retro-isp/sessions.jsonl

@@ -1,0 +1,11 @@
+[Unit]
+Description=Retro ISP Phase 1 test page on 10.64.0.1:80 (HTTP only)
+After=network-online.target
+
+[Service]
+ExecStart=/bin/busybox httpd -f -vv -p 10.64.0.1:80 -h /srv/www-test
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
