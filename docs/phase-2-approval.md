@@ -93,3 +93,14 @@ Expected growth: images about 0.5 GiB, Docker and packages about 0.5 GiB. The la
 
 ## Checkpoints
 `p2-installed` after step 6 passes; `p2-final` at G2. Both machines stopped, per D8.
+
+## Executed 2026-12-06 (steps 1–6, approved by owner)
+Deviations from the draft above, each found during execution:
+- `docker.io` only *recommends* the CLI, so `docker-cli` was added.
+- `make install` left ubridge labadmin-owned and group-writable. It was fixed to root:root 755, and the capabilities were set again.
+- GNS3 Docker nodes need a static busybox. `busybox-static` replaced `busybox` (owner's choice), in a second install window.
+- gns3server writes `gns3_controller.conf` next to its config, so the config lives at `/var/lib/gns3/gns3_server.conf` (640 root:gns3), not `/etc/gns3`.
+- `deploy-nas.sh` now restarts nftables and gns3server; `enable --now` didn't reload a running service.
+- The gns3server unit waits for network-online and retries, because DHCP for 10.0.2.15 can arrive late at boot.
+- UTM caches a registered VM's config, so the VM changes in steps 2 and 4 needed UTM quit and reopened (`make-retrolab-utm.py --update`).
+- Evidence: E6-20261207, T1-N-P2-20261207 (INDEX.md). Steps 7–8 are not approved yet.

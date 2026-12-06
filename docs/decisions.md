@@ -56,7 +56,7 @@ ipparam isp1-line1
 ## D6 — GNS3 server 2.2.62 (pipx) on arm64 Linux; GUI 2.2.62 macOS (Apple Silicon) · Accepted (G0, 2026-12-04) (Phase 2)
 - `[Server] host = <mgmt addr>`, `allow_remote_console = False`.
 - UDP tunnel ports always bind 0.0.0.0, so firewall them on non-mgmt interfaces.
-- The restricted Docker daemon config (`iptables/ip6tables/ip-forward:false`, `bridge:none`) is a **candidate** validated in E6, with IPv6 included.
+- Restricted Docker daemon config (`iptables/ip6tables/ip-forward:false`, `bridge:none`, `ipv6:false`): **validated in E6 (2026-12-06)**. GNS3 Docker nodes work via ubridge TAPs, with no firewall/bridge/forwarding changes. Requires a static busybox (`busybox-static`).
 
 ## D7 — Routers: FRR 10.7.1 container (arm64) for R1; IOS optional Phase 2b · Accepted (G0, 2026-12-04)
 - 2b uses one owner IOS image on dynamips ≥0.2.26 (arm64 JIT), built from source with approval.

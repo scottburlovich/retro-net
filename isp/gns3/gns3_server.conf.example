@@ -1,0 +1,20 @@
+; /var/lib/gns3/gns3_server.conf — GNS3 2.2.62 server (D6). Real file: local/secrets/gns3_server.conf (mode 640 root:gns3; the controller writes gns3_controller.conf beside it).
+; API + consoles bind the slirp address only; reachable from the host via 127.0.0.1 hostfwd 3080/5000-5009.
+[Server]
+host = 10.0.2.15
+port = 3080
+auth = True
+user = admin
+password = CHANGE-ME
+allow_remote_console = False
+console_start_port_range = 5000
+console_end_port_range = 5009
+; UDP tunnels always bind 0.0.0.0 (research); nftables drops them on every non-lo interface
+udp_start_port_range = 20000
+udp_end_port_range = 20999
+ubridge_path = /usr/local/bin/ubridge
+projects_path = /var/lib/gns3/projects
+images_path = /var/lib/gns3/images
+configs_path = /var/lib/gns3/configs
+appliances_path = /var/lib/gns3/appliances
+report_errors = False

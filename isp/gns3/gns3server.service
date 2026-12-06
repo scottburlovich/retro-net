@@ -1,0 +1,15 @@
+[Unit]
+Description=GNS3 server 2.2.62 (retro ISP topology)
+After=network-online.target docker.service
+# binds 10.0.2.15 (DHCP from slirp): wait for it, and retry if DHCP is late
+Wants=network-online.target docker.service
+
+[Service]
+User=gns3
+Group=gns3
+ExecStart=/var/lib/gns3/.local/bin/gns3server --config /var/lib/gns3/gns3_server.conf
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

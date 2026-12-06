@@ -4,6 +4,7 @@
 Why not AppleScript: UTM 4.5.3 scripting cannot add a display and rejects port-forward updates.
 Config keys/values come from UTM v4.5.3 Configuration/*.swift (@1e0e6b2), ConfigurationVersion 4.
 Usage: make-retrolab-utm.py [--dry-run] [--isolate] <bundle-path> <installer-iso|->
+       make-retrolab-utm.py [--dry-run] [--isolate] --update <bundle-path>   (VM stopped: set memory, forwards, isolate; keeps a .bak)
 Then: open -a UTM <bundle-path>
 """
 import math, os, plistlib, random, shutil, struct, subprocess, sys, uuid
@@ -19,9 +20,15 @@ def qcow2(path, size=16 * 1024**3, cb=16):
         f.write(struct.pack('>4H', 1, 1, 1, 1).ljust(cs, b'\0'))
         f.write(b'\0' * cs)
 
+MEMORY_MB = 3072  # Phase 2: Docker + gns3server + containers (Phase 1 was 1536)
+# (host, guest) TCP forwards, always on 127.0.0.1: transport, SSH, GNS3 API, GNS3 consoles (D9)
+FORWARDS = [(5401, 5401), (2222, 22), (3080, 3080)] + [(p, p) for p in range(5000, 5010)]
+
+def forwards():
+    return [{"Protocol": "TCP", "HostAddress": "127.0.0.1", "HostPort": h, "GuestPort": g} for h, g in FORWARDS]
+
 def config(iso_name, isolate):
     u = lambda: str(uuid.uuid4()).upper()
-    pf = lambda h, g: {"Protocol": "TCP", "HostAddress": "127.0.0.1", "HostPort": h, "GuestPort": g}
     drives = [{"ImageName": "disk.qcow2", "ImageType": "Disk", "Interface": "VirtIO", "InterfaceVersion": 0, "Identifier": u(), "ReadOnly": False}]
     if iso_name:
         drives.insert(0, {"ImageName": iso_name, "ImageType": "CD", "Interface": "USB", "InterfaceVersion": 0, "Identifier": u(), "ReadOnly": True})
@@ -30,7 +37,7 @@ def config(iso_name, isolate):
         "Information": {"Name": "retrolab", "IconCustom": False, "Icon": "debian", "UUID": u(),
                         "Notes": "Retro ISP NAS (repo retro-net, D1). Forwards on 127.0.0.1 only. Isolate ON outside install windows (D11)."},
         "System": {"Architecture": "aarch64", "Target": "virt", "CPU": "default", "CPUFlagsAdd": [], "CPUFlagsRemove": [],
-                   "CPUCount": 2, "ForceMulticore": False, "MemorySize": 1536, "JITCacheSize": 0},
+                   "CPUCount": 2, "ForceMulticore": False, "MemorySize": MEMORY_MB, "JITCacheSize": 0},
         "QEMU": {"DebugLog": False, "UEFIBoot": True, "RNGDevice": True, "BalloonDevice": False, "TPMDevice": False,
                  "Hypervisor": True, "TSO": False, "RTCLocalTime": False, "PS2Controller": False, "AdditionalArguments": []},
         "Input": {"UsbBusSupport": "3.0", "UsbSharing": False, "MaximumUsbShare": 3},
@@ -40,14 +47,35 @@ def config(iso_name, isolate):
         "Drive": drives,
         "Network": [{"Mode": "Emulated", "Hardware": "virtio-net-pci",
                      "MacAddress": "52:54:00:%02X:%02X:%02X" % tuple(random.randrange(256) for _ in range(3)),
-                     "IsolateFromHost": isolate, "PortForward": [pf(5401, 5401), pf(2222, 22)]}],
+                     "IsolateFromHost": isolate, "PortForward": forwards()}],
         "Serial": [{"Mode": "Ptty", "Target": "Auto"}],
         "Sound": [],
     }
 
+def update(bundle, isolate, dry):
+    path = os.path.join(bundle, "config.plist")
+    if subprocess.run(["pgrep", "-f", f"QEMULauncher.*{bundle}"], capture_output=True).returncode == 0:
+        sys.exit("refusing: VM is running (stop it first)")
+    with open(path, "rb") as f: cfg = plistlib.load(f)
+    net = cfg["Network"][0]
+    new = {"MemorySize": MEMORY_MB, "IsolateFromHost": isolate, "PortForward": forwards()}
+    old = {"MemorySize": cfg["System"]["MemorySize"], "IsolateFromHost": net["IsolateFromHost"],
+           "PortForward": [(x["HostAddress"], x["HostPort"], x["GuestPort"]) for x in net["PortForward"]]}
+    print("old:", old); print("new:", {**new, "PortForward": [("127.0.0.1", h, g) for h, g in FORWARDS]})
+    assert all(x["HostAddress"] == "127.0.0.1" for x in new["PortForward"])
+    if dry: return
+    bak = path + ".bak-" + __import__("time").strftime("%Y%m%dT%H%M%S")
+    shutil.copy2(path, bak)
+    cfg["System"]["MemorySize"] = MEMORY_MB; net["IsolateFromHost"] = isolate; net["PortForward"] = new["PortForward"]
+    with open(path, "wb") as f: plistlib.dump(cfg, f)
+    print(f"updated {path}; backup {bak}")
+
 def main(argv):
     dry = "--dry-run" in argv; isolate = "--isolate" in argv
     args = [a for a in argv if not a.startswith("--")]
+    if "--update" in argv:
+        if len(args) != 1: sys.exit(__doc__)
+        return update(os.path.expanduser(args[0]).rstrip("/"), isolate, dry)
     if len(args) != 2: sys.exit(__doc__)
     bundle, iso = os.path.expanduser(args[0]), args[1]
     if os.path.exists(bundle): sys.exit(f"refusing: {bundle} exists (never overwrite a VM)")
