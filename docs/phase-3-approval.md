@@ -37,6 +37,7 @@ codesign -dv ~/RetroLab/apps/86Box-b11402/86Box.app 2>&1 | head -5; codesign -d 
 - In the clone's `86box.cfg`, keep the modem on COM2 with `net_type none` and `listen_port 0`, and add `sound_region` and `sound_standard`. The exact section is confirmed by letting the new build save its settings once.
 - Launcher: `RETRO_86BOX=~/RetroLab/apps/86Box-b11402/86Box.app/Contents/MacOS/86Box run-86box.sh ~/RetroLab/machines/win98-dialup-p3`. The env var already exists.
 - The launcher gains a refusal: any non-modem serial/char backend that names `modem`, and any `connection_type` key. Its self-test runs first, unchanged.
+  - **Executed (deviation):** the launcher refuses any `= modem` line other than `net_0N_card` (checked with a `serial2_device = modem` cfg, which was refused). `connection_type` is **not** refused: the new build may write that key itself, and with `net_type none` the modem has no network backend whatever it says. T1-N on the new build is what proves this.
 - Inverse: move the clone to `checkpoints/displaced/` and revert the launcher with git.
 
 ## 3. Isolation on the new build (mandatory, no waiver)

@@ -45,6 +45,8 @@ CFG="$VM/86box.cfg"; [[ -r $CFG ]] || die "no 86box.cfg in $VM"
 grep -E '^\s*net_0[1-4]_card\s*=' "$CFG" | grep -qvE '=\s*(modem|none)\s*$' && die "machine has a NIC configured (only the modem is allowed)"
 grep -E '^\s*net_0[1-4]_net_type\s*=' "$CFG" | grep -qvE '=\s*none\s*$' && die "a network backend is configured (net_type must be none)"
 grep -qE '^\s*listen_port\s*=\s*[1-9]' "$CFG" && die "modem dial-in listener enabled"
+# 7.0 dev builds can also attach the modem as a serial/char backend: only the network-card modem is allowed
+grep -E '=\s*modem\s*$' "$CFG" | grep -qvE '^\s*net_0[1-4]_card\s*=' && die "modem attached other than as net_0N_card"
 cmd=("$SBX" -f "$PROFILE" "$APP" -R "$ROMS" -P "$VM")
 if [[ $dry == 1 ]]; then printf '%q ' "${cmd[@]}"; echo; exit 0; fi
 exec "${cmd[@]}"
