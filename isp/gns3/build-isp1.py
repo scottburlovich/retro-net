@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build (or delete) the ISP1 GNS3 project through the GNS3 2.2 API on 127.0.0.1:3080 (brief §2.1).
 
-  [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- [DNS 10.65.0.53], [WWW 10.65.0.80]
+  [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66 (10.65.0.0/24)
 
 Usage: build-isp1.py [--dry-run] up | down      (run from the repo root; auth from local/secrets/gns3.env)
 Images are pinned by digest (docs/versions.md). Node configs come from isp/gns3/isp1/.
@@ -19,25 +19,39 @@ def docker(image, adapters, volumes, files):
             "extra_volumes": volumes}, "files": files}
 
 C = "isp/gns3/isp1/"
+U = "local/secrets/services-users"  # user:password lines (dialtest = PPP password); example: isp/gns3/isp1/services-users.example
+H = C + "www/html/"
 NODES = {
     "Cloud-NAS": {"node_type": "cloud", "properties": {"ports_mapping": [
         {"interface": "br-isp1-up", "name": "br-isp1-up", "port_number": 0, "type": "ethernet"}]}},
     "R1": docker(FRR, 2, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
                                          "etc/frr/vtysh.conf": C + "r1/vtysh.conf"}),
     # GNS3 2.2's ethernet_switch needs Dynamips; SW1 is a Linux bridge in a Docker node (FRR image has iproute2)
-    "SW1": {"node_type": "docker", "properties": {"image": FRR, "adapters": 4, "console_type": "none",
-            "start_command": "sh -c 'ip link add br0 type bridge; for i in eth0 eth1 eth2 eth3; do ip link set $i master br0; "
-                             "ip link set $i up; done; ip link set br0 up; exec sleep infinity'"}},
+    "SW1": {"node_type": "docker", "properties": {"image": FRR, "adapters": 8, "console_type": "none",
+            "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3 4 5 6 7; do ip link set eth$i master br0; "
+                             "ip link set eth$i up; done; ip link set br0 up; exec sleep infinity'"}},
     "DNS": docker(DNS, 1, ["/etc/unbound"], {"etc/unbound/unbound.conf": C + "dns/unbound.conf",
                                              "etc/network/interfaces": C + "dns/interfaces"}),
-    "WWW": docker(NGINX, 1, ["/etc/nginx/conf.d", "/usr/share/nginx/html"], {
-        "etc/nginx/conf.d/default.conf": C + "www/default.conf", "usr/share/nginx/html/index.html": C + "www/index.html",
-        "usr/share/nginx/html/led.gif": "isp/services/www-test/led.gif", "etc/network/interfaces": C + "www/interfaces"}),
+    "WWW": docker("retro-www:1", 1, ["/etc/nginx/conf.d", "/usr/share/nginx/html", "/home", "/etc/retro"], {
+        "etc/nginx/conf.d/default.conf": C + "www/default.conf", "usr/share/nginx/html/index.html": H + "index.html",
+        "usr/share/nginx/html/search.html": H + "search.html", "usr/share/nginx/html/help.html": H + "help.html",
+        "usr/share/nginx/html/led.gif": "isp/services/www-test/led.gif", "etc/retro/vsftpd.conf": C + "www/vsftpd.conf",
+        "etc/retro/users": U, "home/dialtest/public_html/index.html": C + "www/dialtest-index.html",
+        "etc/network/interfaces": C + "www/interfaces"}),
+    "MAIL": docker("retro-mail:1", 1, ["/etc/retro", "/home"], {
+        "etc/retro/main.cf": C + "mail/main.cf", "etc/retro/dovecot.conf": C + "mail/dovecot.conf",
+        "etc/retro/users": U, "etc/network/interfaces": C + "mail/interfaces"}),
+    "NEWS": docker("retro-news:1", 1, ["/etc/retro", "/var/spool/news"], {
+        "etc/retro/readers.conf": C + "news/readers.conf", "etc/network/interfaces": C + "news/interfaces"}),
+    "IRC": docker("retro-irc:1", 1, ["/etc/ngircd"], {
+        "etc/ngircd/ngircd.conf": C + "irc/ngircd.conf", "etc/network/interfaces": C + "irc/interfaces"}),
 }
 # (node, adapter, port) pairs
 LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
-         (("SW1", 1, 0), ("DNS", 0, 0)), (("SW1", 2, 0), ("WWW", 0, 0))]
-POS = {"Cloud-NAS": (-300, 0), "R1": (-100, 0), "SW1": (100, 0), "DNS": (300, -80), "WWW": (300, 80)}
+         (("SW1", 1, 0), ("DNS", 0, 0)), (("SW1", 2, 0), ("WWW", 0, 0)), (("SW1", 3, 0), ("MAIL", 0, 0)),
+         (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0))]
+POS = {"Cloud-NAS": (-300, 0), "R1": (-100, 0), "SW1": (100, 0), "DNS": (300, -160), "WWW": (300, -60),
+       "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240)}
 
 def auth():
     env = dict(l.strip().split("=", 1) for l in open("local/secrets/gns3.env") if "=" in l)

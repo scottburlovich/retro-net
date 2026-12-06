@@ -55,3 +55,5 @@
 | T2-06 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | Disconnected guest ping 10.64.0.1 fails; no pppd/ppp iface |
 | T2-07 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | CHAP wrong → 691, right → 10.64.1.10; NAS page 200 |
 | T2-N (after topology) | passed 2026-12-06 | T2-20261207/SUMMARY.txt | All blocked dials incl. 127.0.0.1:3080/:5001 sandbox-denied; en0 0 packets to targets or 10.64/15; lo0 5401 only self-test + calls |
+| T6-01..06 (from NAS) | passed 2026-12-06 | T6-20261207/nas-service-tests.txt | portal/search/help/~dialtest 200; FTP passive upload served at /~dialtest/; SMTP dialtest→retrouser + POP3 fetch; RCPT example.com → 554 Relay access denied, queue empty; NNTP list/post/read retronet.test; IRC #retronet relay between 2 clients |
+| T6-07 | passed 2026-12-06 | T6-20261207/T6-07-egress.txt | WWW/MAIL/NEWS/IRC cannot reach 1.1.1.1, LAN, slirp (16/16 blocked); postfix queue empty |

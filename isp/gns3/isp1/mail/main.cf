@@ -1,0 +1,20 @@
+# ISP1 MAIL 10.65.0.25: accepts mail for retronet.test only, never relays, never sends outside.
+compatibility_level = 3.6
+myhostname = mail.retronet.test
+mydomain = retronet.test
+myorigin = $mydomain
+mydestination = $myhostname, $mydomain, localhost
+inet_interfaces = all
+inet_protocols = ipv4
+# subscribers are NOT in mynetworks: they may only send to local recipients (T6-04)
+mynetworks = 127.0.0.0/8
+smtpd_relay_restrictions = reject_unauth_destination
+relay_domains =
+home_mailbox = Maildir/
+default_transport = error:RetroNet mail is internal only
+relay_transport = error:RetroNet mail is internal only
+smtp_dns_support_level = disabled
+smtpd_banner = $myhostname ESMTP RetroNet Mail
+maillog_file = /dev/stdout
+alias_maps = lmdb:/etc/postfix/aliases
+alias_database = lmdb:/etc/postfix/aliases

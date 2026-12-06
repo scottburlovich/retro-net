@@ -24,5 +24,9 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 - Alpine 3.25.0: `alpine@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc`
 - retro-dns:1 (unbound 1.26.2 on the Alpine digest above, `isp/services/dns/Dockerfile`): image id `sha256:b0b44f6a147d82b9f2c14ee5f266d2c608057aa0b484a20845dc836c9356b518` (local build, no registry digest)
 
+- Debian trixie-slim: `debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0`
+- Phase 6 local builds (`isp/services/*/Dockerfile`, tag `:1`): retro-www (nginx digest + vsftpd 3.0.5), retro-mail (Alpine digest + postfix 3.11.8 + dovecot 2.4.5), retro-irc (ngircd 28), retro-news (trixie-slim + inn2 2.7.3-1)
+
 ## Host
 - 86Box v6.0, UTM 4.5.3 (see research.md inventory)
+- 86Box dev build b11402 (7.0.0.11402, master b0d8a70): `86Box-macOS-x86_64+arm64-b11402.zip` from ci.86box.net job 86Box #11402, sha256 `145baae00bf1039355b3f70316f56ea67df7bc5592c3fba6f72476b869c7b53a` (our hash; no published checksum). Notarized, Developer ID Application: Miran Grca (824AP7LZ7M), same team as v6.0, no App Sandbox entitlement. Installed at `~/RetroLab/apps/86Box-b11402/` (Phase 3 only)
