@@ -18,6 +18,14 @@
 | T1-N07 (host-side capture) | passed 2026-12-06 (IPv4 routeless and via slirp, IPv6) | T1-N-20261206/n07/SUMMARY.txt | VM has no IPv4 default route: TCP/UDP/ICMP to 203.0.113.7, 192.168.1.250, 9.9.9.9 fail locally, en0 0 packets. IPv6 has an RA default via slirp fe80::2: TCP to 2001:db8::7 and 2606:4700:4700::1111 refused by slirp restrict=on, en0 0 packets to them. With a temporary `default via 10.0.2.2` (owner-approved, removed after): TCP refused by slirp restrict=on, UDP DNS no reply, ICMP 100% loss, en0 0 packets to targets. |
 | E2 / T1-L01 guest→NAS | passed 2026-12-06 | E2-20261206/SUMMARY.txt | 1024 B, all 256 values, byte-identical twice (sha256 785b0751…) |
 | T1-L02 (+++ guard) | passed 2026-12-06 | E2-20261206/SUMMARY.txt | `x+++y` without guard stays data; guarded `+++` → OK |
-| E2 / T1-L01 NAS→guest | partial 2026-12-06 | E2-20261206/SUMMARY.txt | 254/256 values intact; HyperTerminal capture drops 0x00 and doubles 0x19. Receiver vs transport unresolved; confirm via PPP FCS/ACCM 0 in the first PPP call |
+| E2 / T1-L01 NAS→guest | passed 2026-12-06 (via PPP) | E2-20261206/SUMMARY.txt, T1-first-ppp-20261206/ | HyperTerminal capture dropped 0x00 / doubled 0x19 (receiver artefact). Over PPP with Win98 ACCM 0x000a0000 (0x00/0x19 sent raw), 64 KiB allbytes.dat: 0 TCP retransmits, 0 ppp0 errors, guest copy byte-identical |
 | T1-L03 (pacing) | not tested | — | Measured in the PPP throughput test instead (byte probe transfers too small) |
 | NAS deploy + T1-N06/N07 re-run | passed 2026-12-06 | NAS-deploy-20261206/vm-state.txt | deploy-nas.sh apply (backup 20261206T212153Z): nftables/retro-www/retro-line1 active; VM listens on 10.0.2.15:5401, 10.64.0.1:80, :22 only; ip_forward 0, IPv6 off; no default route; egress probes fail; host listeners unchanged (QEMU 127.0.0.1:2222/5401) |
+| T1-01 | passed 2026-12-06 | T1-first-ppp-20261206/nas-side.txt | DUN dial 5550142 → CONNECT 115200; socat accepted, pppd started |
+| T1-02 | passed 2026-12-06 | T1-first-ppp-20261206/nas-side.txt | LCP ConfReq/Ack both ways; CBCP rejected; peer ACCM 0x000a0000, ours 0; pcomp/accomp |
+| T1-03 | passed 2026-12-06 | T1-first-ppp-20261206/nas-side.txt | PAP AuthAck "Login ok", peer dialtest |
+| T1-04 | passed 2026-12-06 | T1-first-ppp-20261206/T1-04-pap-wrong.txt | Wrong password (guest Caps Lock on): PAP AuthNak, LCP TermReq, Win98 error 691, pppd exit 11 (peer auth failed), socat child gone, listener back |
+| T1-06 | passed 2026-12-06 | T1-first-ppp-20261206/nas-side.txt + winipcfg screenshot (session) | IPCP: guest 10.64.1.10, peer 10.64.0.1, VJ 0f 01; MS-DNS/WINS rejected (no DNS in Phase 1) |
+| T1-07 | passed 2026-12-06 | session screenshot | ping 10.64.0.1: 4/4, 13–19 ms |
+| T1-08 | passed 2026-12-06 | T1-first-ppp-20261206/nas-side.txt | IE loaded http://10.64.0.1/ with led.gif; busybox httpd 2× response:200 from 10.64.1.10 |
+| T1-10 | passed 2026-12-06 | T1-first-ppp-20261206/allbytes-download.txt, guest-ALLBYTES.DAT | 64 KiB all-byte file over HTTP; guest copy (via floppy) sha256 7daca209… = server; 0 retransmits |

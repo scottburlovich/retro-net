@@ -33,6 +33,9 @@ if [[ $mode == apply ]]; then
     remote+="; if [ -e $dst ]; then sudo mkdir -p \$B\$(dirname $dst) && sudo cp -a $dst \$B$dst; else echo $dst >> /tmp/retro-added; fi"
     remote+="; sudo install -D -m $m -o root -g root /tmp/retro-stage/$(echo "$src" | tr / _) $dst"
   done <<<"$FILES"
+  # T1-10 transparency file: bytes 0..255 x256 (64 KiB), generated, not committed
+  remote+="; [ -e /srv/www-test/allbytes.dat ] || echo /srv/www-test/allbytes.dat >> /tmp/retro-added"
+  remote+="; python3 -I -c 'import sys; sys.stdout.buffer.write(bytes(range(256))*256)' | sudo tee /srv/www-test/allbytes.dat >/dev/null"
   remote+="; sudo cp /tmp/retro-added \$B/ADDED; sudo systemctl is-enabled nftables > /dev/null 2>&1 && echo enabled | sudo tee \$B/NFT_WAS >/dev/null || echo disabled | sudo tee \$B/NFT_WAS >/dev/null"
   remote+="; sudo nft -c -f /etc/nftables.conf"
   # safety net: flush the ruleset in 120 s unless cancelled after SSH is verified
