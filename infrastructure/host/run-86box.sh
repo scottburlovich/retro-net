@@ -36,8 +36,11 @@ echo "run-86box: self-test passed (only localhost:5401 reachable)"
 VM="$(cd "$1" && pwd)"
 [[ -x $APP ]] || die "86Box not found: $APP"
 [[ -d $ROMS ]] || die "ROM path not found: $ROMS"
-grep -qE '^\s*net_0[1-4]_card\s*=' "$VM/86box.cfg" 2>/dev/null && die "machine has a NIC configured (dial-up machines must have none)"
-grep -qE '^\s*listen_port\s*=\s*[1-9]' "$VM/86box.cfg" 2>/dev/null && die "modem dial-in listener enabled"
+CFG="$VM/86box.cfg"; [[ -r $CFG ]] || die "no 86box.cfg in $VM"
+# In v6.0 the modem is a "network card" (net_0N_card = modem); every other card is a real NIC.
+grep -E '^\s*net_0[1-4]_card\s*=' "$CFG" | grep -qvE '=\s*(modem|none)\s*$' && die "machine has a NIC configured (only the modem is allowed)"
+grep -E '^\s*net_0[1-4]_net_type\s*=' "$CFG" | grep -qvE '=\s*none\s*$' && die "a network backend is configured (net_type must be none)"
+grep -qE '^\s*listen_port\s*=\s*[1-9]' "$CFG" && die "modem dial-in listener enabled"
 cmd=("$SBX" -f "$PROFILE" "$APP" -R "$ROMS" -P "$VM")
 if [[ $dry == 1 ]]; then printf '%q ' "${cmd[@]}"; echo; exit 0; fi
 exec "${cmd[@]}"

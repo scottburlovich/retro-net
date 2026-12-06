@@ -1,7 +1,9 @@
 # 86Box v6.0 config template — dial-up-only Win98 SE subscriber (plan Phase 1).
-# Render: sed "s#@MACHINE_DIR@#$HOME/RetroLab/machines/win98-dialup#g" > <dir>/86box.cfg
-# Keys from 86Box v6.0 src/config.c / machine_table.c / net_modem.c (@4fef696a). NO [Network] cards.
-# The hard disk is created in the settings dialog on first (sandboxed) run: IDE 0:0, ~2 GB dynamic VHD.
+# Render: sed -e "s#@MACHINE_DIR@#$HOME/RetroLab/machines/win98-dialup#g" -e "s#@WIN98_ISO@#<path to Win98 SE ISO>#" > <dir>/86box.cfg
+# Keys from 86Box v6.0 src/config.c / machine_table.c / net_modem.c (@4fef696a). No real NIC: the only [Network] card is the modem.
+# The modem is a network card in v6.0 (net_01_card = modem, net_type none); its "port" picks the COM port.
+# disk.vhd (2 GB dynamic) is created by 86Box on first start if missing. The Win98 SE ISO here is not
+# bootable (no El Torito record), so A: is a DOS 6.22 boot floppy plus OAKCDROM.SYS (see the runbook).
 [General]
 vid_renderer = qt_software
 scale = 2
@@ -17,29 +19,38 @@ time_sync = local
 mem_size = 65536
 
 [Video]
-gfxcard = stealth64v_pci
+gfxcard = s3_trio64vplus_pci
 
 [Input devices]
 mouse_type = ps2
 
+[Network]
+net_01_card = modem
+net_01_net_type = none
+
 [Sound]
 sndcard = sb16
 
-[Ports (COM & LPT)]
-serial1_enabled = 1
-serial2_enabled = 1
-serial2_device = modem
-
-# [VERIFY] instance suffix: 86Box rewrites this section name when settings are saved; confirm in the dialog.
+# "#1" = network card slot 1. port 1 = COM2.
 [Standard Hayes-compliant Modem #1]
+port = 1
 baudrate = 115200
 listen_port = 0
 telnet_mode = 0
 phonebook_file = @MACHINE_DIR@/phonebook.txt
 
+[Hard disks]
+hdd_01_parameters = 63, 16, 4161, 0, ide
+hdd_01_fn = @MACHINE_DIR@/disk.vhd
+hdd_01_vhd_blocksize = 4096
+hdd_01_ide_channel = 0:0
+hdd_01_speed = 1997_5400rpm
+
 [Floppy and CD-ROM drives]
 fdd_01_type = 35_2hd
+fdd_01_fn = @MACHINE_DIR@/dos622-cdboot.img
 fdd_02_type = none
 cdrom_01_parameters = 1, atapi
 cdrom_01_ide_channel = 1:0
 cdrom_01_speed = 32
+cdrom_01_image_path = @WIN98_ISO@
