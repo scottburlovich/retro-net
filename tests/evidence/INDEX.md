@@ -47,3 +47,11 @@
 | E6 GNS3 Docker nodes | passed 2026-12-06 | E6-20261207/docker-node-smoke.txt | Two alpine Docker nodes (NetworkDisabled, ubridge TAP) linked via API: ping 0 % loss; needs static busybox (busybox-static replaced busybox; retro-www httpd still OK) |
 | T1-N00–N07 + T2-N (P2 install) | passed 2026-12-06 | T1-N-P2-20261207/SUMMARY.txt | Re-run after Phase 2 install incl. new GNS3 forwards: 3080/5000 dials sandbox-denied, en0 0 packets, lo0 only 5401 (self-test + call) |
 | T2-07 (Phase 1 regression, partial) | passed 2026-12-06 | T1-N-P2-20261207/SUMMARY.txt | CHAP call, IPCP 10.64.1.10, IE page 200 after Phase 2 install |
+| T2-01 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | DNS via IPCP ms-dns: guest query www.retronet.test answered 10.65.0.80 (unbound log + captures) |
+| T2-02 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | IE homepage + image across NAS↔R1 and R1↔SW1, both captured |
+| T2-03 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | nginx sees source 10.64.1.10 (MSIE 5.0 / Win98): no NAT |
+| T2-04 | passed (homepage half); NAS-page half not observed 2026-12-06 | T2-20261207/SUMMARY.txt | R1 stopped → homepage SYNs/pings get NAS ICMP host-unreachable. NAS page came from IE cache, so no request was seen |
+| T2-05 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | Lab nodes cannot reach 1.1.1.1 / LAN / slirp; NAS no default route; Mac cannot reach 10.65/16 |
+| T2-06 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | Disconnected guest ping 10.64.0.1 fails; no pppd/ppp iface |
+| T2-07 | passed 2026-12-06 | T2-20261207/SUMMARY.txt | CHAP wrong → 691, right → 10.64.1.10; NAS page 200 |
+| T2-N (after topology) | passed 2026-12-06 | T2-20261207/SUMMARY.txt | All blocked dials incl. 127.0.0.1:3080/:5001 sandbox-denied; en0 0 packets to targets or 10.64/15; lo0 5401 only self-test + calls |

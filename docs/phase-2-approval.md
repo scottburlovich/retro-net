@@ -104,3 +104,10 @@ Deviations from the draft above, each found during execution:
 - The gns3server unit waits for network-online and retries, because DHCP for 10.0.2.15 can arrive late at boot.
 - UTM caches a registered VM's config, so the VM changes in steps 2 and 4 needed UTM quit and reopened (`make-retrolab-utm.py --update`).
 - Evidence: E6-20261207, T1-N-P2-20261207 (INDEX.md). Steps 7–8 are not approved yet.
+
+## Step 7 executed 2026-12-06 (approved by owner)
+- GNS3 2.2's `ethernet_switch` is backed by Dynamips (the built-in one is a stub). SW1 is a Linux bridge in a Docker node instead, reusing the pinned FRR image, which ships iproute2.
+- GNS3 fills a Docker node's `extra_volumes` from the image on first start, and the files stay root-owned while the node runs. `build-isp1.py` therefore runs: start, stop, write configs, start.
+- The NAS routes only `10.65.0.0/16` via R1 and has no default route. Forwarding is `ppp+ ↔ br-isp1-up` for 10.64.1.0/24 only.
+- GNS3 opens an unauthenticated aux shell per Docker node (10.0.2.15:5001–5004). It's reachable only through the 127.0.0.1 forwards, and the 86Box sandbox blocks the guest from it (T2-N).
+- Evidence: T2-20261207 (INDEX.md).

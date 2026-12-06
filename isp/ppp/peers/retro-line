@@ -8,6 +8,7 @@ name retronas
 noipv6
 nodefaultroute
 noproxyarp
+ms-dns 10.65.0.53       # ISP1 DNS on the service LAN (Phase 2)
 noccp                # Win98 MPPC/STAC unsupported by Linux pppd
 asyncmap 0
 lcp-echo-interval 10

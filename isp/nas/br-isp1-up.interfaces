@@ -1,0 +1,8 @@
+# /etc/network/interfaces.d/br-isp1-up — NAS uplink to ISP1 R1 (brief §2.1). Bridge with no physical port:
+# only the GNS3 Cloud node's TAP joins it. Route covers the service LAN only; the NAS keeps no default route.
+auto br-isp1-up
+iface br-isp1-up inet static
+    address 10.64.255.1/30
+    pre-up ip link add br-isp1-up type bridge
+    up ip route replace 10.65.0.0/16 via 10.64.255.2 dev br-isp1-up onlink
+    post-down ip link del br-isp1-up
