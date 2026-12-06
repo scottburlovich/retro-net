@@ -13,6 +13,8 @@ noccp                # Win98 MPPC/STAC unsupported by Linux pppd
 asyncmap 0
 lcp-echo-interval 10
 lcp-echo-failure 3
+# 86Box 7.0 dev builds play dial tone, ringback and handshake before CONNECT while TCP is already up: give LCP 90 s, not 10 x 3 s
+lcp-max-configure 30
 idle 1800
 maxconnect 14400
 debug
