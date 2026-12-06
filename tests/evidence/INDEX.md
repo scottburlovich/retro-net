@@ -20,3 +20,4 @@
 | T1-L02 (+++ guard) | passed 2026-12-06 | E2-20261206/SUMMARY.txt | `x+++y` without guard stays data; guarded `+++` → OK |
 | E2 / T1-L01 NAS→guest | partial 2026-12-06 | E2-20261206/SUMMARY.txt | 254/256 values intact; HyperTerminal capture drops 0x00 and doubles 0x19. Receiver vs transport unresolved; confirm via PPP FCS/ACCM 0 in the first PPP call |
 | T1-L03 (pacing) | not tested | — | Measured in the PPP throughput test instead (byte probe transfers too small) |
+| NAS deploy + T1-N06/N07 re-run | passed 2026-12-06 | NAS-deploy-20261206/vm-state.txt | deploy-nas.sh apply (backup 20261206T212153Z): nftables/retro-www/retro-line1 active; VM listens on 10.0.2.15:5401, 10.64.0.1:80, :22 only; ip_forward 0, IPv6 off; no default route; egress probes fail; host listeners unchanged (QEMU 127.0.0.1:2222/5401) |
