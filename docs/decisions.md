@@ -33,7 +33,7 @@ Format: decision · why (evidence in `research.md`) · consequence/rollback. All
 ```text
 notty
 nopersist
-require-pap          # then require-chap (MD5)
+require-chap         # default since 2026-12-06; PAP was used first (T1-04)
 refuse-eap
 name retronas
 10.64.0.1:10.64.1.10

@@ -26,9 +26,9 @@
 3. Dial-Up Networking → Make New Connection "RetroNet", number **5550142** (no hyphen: 86Box ignores phonebook keys containing `-`).
 4. RetroNet → Properties:
    - General: **untick "Use area code and Dialing Properties"**.
-   - Server Types: PPP; untick "Log on to network"; untick "Enable software compression"; untick "Require encrypted password" (PAP first); untick NetBEUI and IPX/SPX; tick **Record a log file for this connection** (`C:\WINDOWS\PPPLOG.TXT`).
+   - Server Types: PPP; untick "Log on to network"; untick "Enable software compression"; tick **Require encrypted password** (the NAS requires MD5-CHAP; ticked, Win98 never falls back to PAP); untick NetBEUI and IPX/SPX; tick **Record a log file for this connection** (`C:\WINDOWS\PPPLOG.TXT`).
    - Server Types tab → **TCP/IP Settings…** button: server-assigned IP and name servers; IP header compression on; use default gateway on remote network.
 5. No Ethernet adapter must exist (Device Manager). Remove "Dial-Up Adapter #2 (VPN Support)" if present.
-6. Later, only for test T1-05 (MD5-CHAP, after PAP works): in Win98, Dial-Up Networking → right-click RetroNet → Properties → **Server Types** tab → tick the checkbox **Require encrypted password**, so Win98 won't fall back to PAP. On the NAS, in `/etc/ppp/peers/retro-line` (repo: `isp/ppp/peers/retro-line`), change `require-pap` to `require-chap`. Leave it unticked for initial setup.
+6. PAP instead (diagnostics only): untick **Require encrypted password** here and, on the NAS, change `require-chap` to `require-pap` in `/etc/ppp/peers/retro-line` (repo: `isp/ppp/peers/retro-line`). Both sides must match or the call fails with error 691.
 
 Username `dialtest`; password from `local/secrets/ppp.env` (synthetic).
