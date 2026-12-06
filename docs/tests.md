@@ -30,6 +30,7 @@ Terms: **call** = modem `ATDT`…`CONNECT`…`NO CARRIER` (ModemLog). **Transpor
 | T1-L08 | | Idle timeout | Session ends at configured idle |
 | T1-L09 | | 20 dial/hangup cycles | No leaked processes, ifaces, sockets; no log errors |
 | T1-L10 | | Log separation | Distinct call / transport / session records per attempt |
+| T1-L11 | | NAS side closes mid-call (pppd/socat exit) | Guest gets NO CARRIER / DCD drop and DUN disconnects ≤ 5 s, not at its 30 s PPP timeout (pre-pppd dial 2026-12-06 waited 30 s) |
 
 ## Phase 1 — function
 | ID | M | Test | Pass |
