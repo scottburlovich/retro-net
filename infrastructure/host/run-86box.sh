@@ -29,7 +29,11 @@ for t in "127.0.0.1 5402" "1.1.1.1 80" "192.168.1.1 80"; do
 done
 r=$(probe 127.0.0.1 5401); [[ $r != eperm && $r != error ]] || die "self-test: transport 127.0.0.1:5401 blocked (got $r)"
 "$SBX" -f "$PROFILE" /bin/sh -c 'exec 3<>/dev/tcp/127.0.0.1/5402' 2>/dev/null && die "self-test: shell connect not blocked" || true
-echo "run-86box: self-test passed (only localhost:5401 reachable)"
+r=$("$SBX" -f "$PROFILE" /usr/bin/python3 -I -c 'import socket
+try: socket.gethostbyname("example.com"); print("resolved")
+except OSError: print("blocked")' 2>/dev/null || echo error)
+[[ $r == blocked ]] || die "self-test: DNS resolution not blocked (got $r)"
+echo "run-86box: self-test passed (only localhost:5401 reachable, no DNS)"
 [[ $only_test == 1 ]] && exit 0
 
 [[ $# -eq 1 ]] || die "usage: $0 [--dry-run] [--self-test] <machine-dir>"

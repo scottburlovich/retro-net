@@ -6,3 +6,7 @@
 (deny network*)
 (allow network-outbound (remote ip "localhost:5401"))
 (allow network-outbound (remote unix-socket))
+; Hostname dials resolve via mDNSResponder's unix socket, which would send DNS queries out
+; of the host (T1-N04, 2026-12-06). Later rules win, so deny it after the unix-socket allow.
+(deny network-outbound (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))
+(deny network-outbound (remote unix-socket (path-literal "/var/run/mDNSResponder")))

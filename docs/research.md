@@ -128,6 +128,7 @@ Not re-verified in depth (not on the core path). Brief §5.4 stands: Heddle term
 13. **86Box modem config (v6.0)**: the modem is a *network card* (`net_01_card = modem`; COM port = the device's `port` option, 0–3), not a `serialN_device` (src/network/network.c@4fef696a#L102, src/network/net_modem.c#L1491-1520). With `net_type none` the `0.0.0.0` SLIP path has no backend. The launcher allows only this card.
 14. **Win98 SE ISO not bootable** (local check 2026-12-04): `Windows 98 SE (101 - Retail Full).iso` has no El Torito boot record (sector 17 is a Joliet SVD). Install boots from a DOS 6.22 Disk 1 floppy with OAKCDROM.SYS added (runbook).
 15. **S3 card names**: `stealth64v_pci` and `px_trio64vplus_pci` are BIOS option names, not `gfxcard` values. The Trio64V+ PCI card is `s3_trio64vplus_pci` (src/video/vid_s3.c@4fef696a#L13126-13137).
+16. **Sandbox `(deny network*)` does not stop DNS** (local test 2026-12-06): 86Box resolves dial strings with `gethostbyname` (src/qt/win_netsocket.c@4fef696a, `plat_netsocket_connect`), which talks to mDNSResponder over a unix socket. Allowing all unix sockets let `ATDTisolation-probe.example.com` put `A? ISOLATION-PROBE.EXAMPLE.COM` on en0 (tests/evidence/T1-N-20261206/run1). Fixed by denying the mDNSResponder socket path (D3).
 
 ## 4. Open experiments (cannot be settled by desk research)
 | ID | Question |

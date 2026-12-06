@@ -18,6 +18,7 @@ Format: decision · why (evidence in `research.md`) · consequence/rollback. All
 
 ## D3 — Host isolation of 86Box: fail-closed `sandbox-exec` launcher · Accepted (G0, 2026-12-04) (pending E1)
 - Profile: `(allow default)(deny network*)(allow network-outbound (remote ip "localhost:5401"))`, plus the unix sockets the app needs (found in E1). No `network-bind`/`network-inbound`, so the dial-in listener is blocked as well. No DNS.
+- 2026-12-06 (T1-N04 run 1): the unix-socket allow let hostname dials resolve via mDNSResponder, sending the queried name out to the LAN resolver. The profile now denies `/private/var/run/mDNSResponder` and `/var/run/mDNSResponder`, and the launcher self-test refuses to start if `gethostbyname` succeeds under the profile.
 - The launcher refuses to start 86Box if `sandbox-exec` is missing, the profile is missing or its checksum doesn't match, or its self-test fails. The self-test runs the profile with `nc`: connecting to `127.0.0.1:5402` and `1.1.1.1:80` must fail.
 - 86Box config: dial-in listen port 0, Telnet off, no NIC.
 - Limitation: `localhost:5401` is the only reachable endpoint, so nothing but the UTM forward may listen there. Test T1-N06 checks this.
