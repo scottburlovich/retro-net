@@ -64,7 +64,7 @@ def up(dry):
         for a, b in LINKS: print("link", a, "<->", b)
         return
     if find_project(): sys.exit(f"project {NAME} already exists (run down first)")
-    pid = api("POST", "/projects", {"name": NAME})["project_id"]
+    pid = api("POST", "/projects", {"name": NAME, "auto_open": True, "auto_start": True})["project_id"]  # survives VM reboot
     ids = {}
     for n, spec in NODES.items():
         x, y = POS[n]
