@@ -57,3 +57,11 @@
 | T2-N (after topology) | passed 2026-12-06 | T2-20261207/SUMMARY.txt | All blocked dials incl. 127.0.0.1:3080/:5001 sandbox-denied; en0 0 packets to targets or 10.64/15; lo0 5401 only self-test + calls |
 | T6-01..06 (from NAS) | passed 2026-12-06 | T6-20261207/nas-service-tests.txt | portal/search/help/~dialtest 200; FTP passive upload served at /~dialtest/; SMTP dialtest→retrouser + POP3 fetch; RCPT example.com → 554 Relay access denied, queue empty; NNTP list/post/read retronet.test; IRC #retronet relay between 2 clients |
 | T6-07 | passed 2026-12-06 | T6-20261207/T6-07-egress.txt | WWW/MAIL/NEWS/IRC cannot reach 1.1.1.1, LAN, slirp (16/16 blocked); postfix queue empty |
+| T1-N00–N07 on 86Box b11402 (+ `0000`, `000000000000`) | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt | All direct dials sandbox-denied, en0 0 packets to targets, 0 probe DNS. Zero aliases give CONNECT + built-in PPP LCP (new in 7.0), but a DUN call to `0000` never completes logon: no IP |
+| T3-01 | partial 2026-12-06 | T3-N-20261207/SUMMARY.txt | Dial tone → DTMF → ringback → handshake in the right order; V.34/V.90 ranging and echo-canceller training don't sound like a real modem (upstream synthesis) |
+| T3-02 | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt, nas-line1.log | Guest LCP starts 34 s after TCP accept (after CONNECT); needed `lcp-max-configure 30` (error 629 before); CHAP + IPCP 10.64.1.10 |
+| T3-03 | not tested | | Per-machine 33600 speed test deferred by owner; T1-L03 stays deferred |
+| T6-01 (from Win98, new build) | passed 2026-12-06 | T3-N-20261207/www-access.log | IE 5 at 10.64.1.10: portal, search, help, ~dialtest, ~retrouser |
+| T6-02..06 (from Win98) | not tested | | Owner skipped Win98 clients; server side passed from the NAS (T6-01..06 row above) |
+| T6-N | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt | The b11402 T1-N run above was after the Phase 6 install window and topology rebuild (dial list incl. 127.0.0.1:3080/:5001) |
+| T6-R | passed (NAS page not tested) 2026-12-06 | T3-N-20261207/nas-line1.log, www-access.log | CHAP call ok; guest resolved www.retronet.test via 10.65.0.53 and loaded it across R1 (T2-01/02) |

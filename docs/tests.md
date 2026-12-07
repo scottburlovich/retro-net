@@ -53,5 +53,11 @@ Terms: **call** = modem `ATDT`…`CONNECT`…`NO CARRIER` (ModemLog). **Transpor
 ## Phase 2 (outline — detailed at G1)
 T2-01 DNS via IPCP DNS · T2-02 homepage via R1 (captures) · T2-03 no NAT (source 10.64.1.10) · T2-04 R1 down breaks service · T2-05/06 isolation & disconnected · T2-07 regression · **T2-N** full isolation suite (IPv4+IPv6) after Docker/GNS3 install, restart, VM reboot, topology change, checkpoint restore, with ruleset/route/sysctl diffs (E6) — **mandatory** · T2-08 (optional 2b) R1 swapped to IOS, T2-01..07 re-pass.
 
+## Phase 3 — modem authenticity (86Box dev build, see `phase-3-approval.md`)
+T1-N on every new 86Box build, with `ATDT0000` and `ATDT000000000000` added — **mandatory** · T3-01 audio matches call state (`ATM1` sounds, `ATM0` silent) · T3-02 CONNECT before LCP; CHAP/IPCP still pass · T3-03 per-machine baud 33600 → `CONNECT 33600`, throughput ±10 % (T1-11 method) · T3-04..06 optional V.90 shaping (±10 % each way, no retransmit storm, no leaked IFB).
+
+## Phase 6 — ISP services (see `phase-6-approval.md`)
+T6-01 IE portal/search/~dialtest · T6-02 FTP put into public_html, served by nginx · T6-03 mail dialtest→retrouser, POP3 fetch · T6-04 no relay (RCPT example.com rejected, nothing queued) · T6-05 NNTP list/post/read `retronet.test` · T6-06 IRC `#retronet` between two clients · T6-07 service containers have no egress · T6-N isolation re-run after install and topology rebuild · T6-R regression (CHAP call, NAS page, T2-01/02).
+
 ## Later phases
-Defined at each preceding gate (see `plan.md`): T3 throughput/audio, T4 concurrency + lease-release experiments (kill -9, auth fail, EOF, socat crash), T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.
+Defined at each preceding gate (see `plan.md`): T4 concurrency + lease-release experiments (kill -9, auth fail, EOF, socat crash), T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.
