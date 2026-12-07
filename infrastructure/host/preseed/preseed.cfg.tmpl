@@ -1,0 +1,45 @@
+# Debian 13 arm64 unattended install for lab VMs (Phase 8, E8-1). Rendered by make-preseed-initrd.sh.
+# Network only during the install window (D11). Synthetic admin user; SSH key login only.
+d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/xkb-keymap select us
+d-i netcfg/choose_interface select auto
+d-i netcfg/get_hostname string @HOSTNAME@
+d-i netcfg/get_domain string lab.test
+d-i netcfg/hostname string @HOSTNAME@
+d-i mirror/country string manual
+d-i mirror/http/hostname string deb.debian.org
+d-i mirror/http/directory string /debian
+d-i mirror/http/proxy string
+d-i passwd/root-login boolean false
+d-i passwd/user-fullname string Lab Admin
+d-i passwd/username string @USER@
+d-i passwd/user-password-crypted password @HASH@
+d-i clock-setup/utc boolean true
+d-i time/zone string UTC
+d-i clock-setup/ntp boolean false
+d-i partman-auto/method string regular
+d-i partman-auto/choose_recipe select atomic
+d-i partman-partitioning/confirm_write_new_label boolean true
+d-i partman/choose_partition select finish
+d-i partman/confirm boolean true
+d-i partman/confirm_nooverwrite boolean true
+d-i partman-efi/non_efi_system boolean true
+d-i apt-setup/cdrom/set-first boolean false
+d-i apt-setup/disable-cdrom-entries boolean true
+d-i apt-setup/non-free-firmware boolean false
+d-i apt-setup/contrib boolean false
+tasksel tasksel/first multiselect standard, ssh-server
+d-i pkgsel/include string sudo python3
+d-i pkgsel/upgrade select none
+popularity-contest popularity-contest/participate boolean false
+d-i grub-installer/only_debian boolean true
+d-i grub-installer/force-efi-extra-removable boolean true
+d-i finish-install/reboot_in_progress note
+d-i debian-installer/exit/poweroff boolean true
+d-i preseed/late_command string \
+  mkdir -p /target/home/@USER@/.ssh; cp /authorized_keys /target/home/@USER@/.ssh/authorized_keys; \
+  in-target chown -R @USER@:@USER@ /home/@USER@/.ssh; in-target chmod 700 /home/@USER@/.ssh; \
+  echo '@USER@ ALL=(ALL) NOPASSWD: ALL' > /target/etc/sudoers.d/labadmin; chmod 440 /target/etc/sudoers.d/labadmin; \
+  rm -f /target/etc/ssh/ssh_host_*; cp /ssh_host_ed25519_key /ssh_host_ed25519_key.pub /target/etc/ssh/; \
+  chmod 600 /target/etc/ssh/ssh_host_ed25519_key; \
+  printf 'PasswordAuthentication no\nHostKey /etc/ssh/ssh_host_ed25519_key\n' > /target/etc/ssh/sshd_config.d/retro.conf

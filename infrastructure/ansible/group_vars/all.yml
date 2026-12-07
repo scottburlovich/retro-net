@@ -1,0 +1,36 @@
+# Pinned versions (docs/versions.md). Images are referenced by digest only.
+ppp_version: "2.5.5"
+ppp_sha256: 0ebbcfef906d16cfbb9cbdd19c0d92aa3df2fd8fdd29731f614c58d16a279aa5
+ppp_tarball: "{{ lookup('env', 'HOME') }}/RetroLab/downloads/ppp-2.5.5/ppp-2.5.5.tar.gz"
+ubridge_tag: v1.3.3
+ubridge_commit: a0ceba278173a629f299fd48424310d2b27c51a3
+gns3_server_version: "2.2.62"
+images:
+  frr: quay.io/frrouting/frr@sha256:e995beaa50fdc9edb35eadcfefa29b7f062cc06f2b812613789b68fa541554d2
+  nginx: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+  alpine: alpine@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+  trixie: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+# local service images: name -> (build dir, base image key)
+service_images:
+  - {name: "retro-dns:1", dir: dns, base_arg: ALPINE, base: alpine}
+  - {name: "retro-www:1", dir: www, base_arg: BASE, base: nginx}
+  - {name: "retro-mail:1", dir: mail, base_arg: BASE, base: alpine}
+  - {name: "retro-irc:1", dir: irc, base_arg: BASE, base: alpine}
+  - {name: "retro-news:1", dir: news, base_arg: BASE, base: trixie}
+# repo source -> VM destination (same list as infrastructure/vm/deploy-nas.sh)
+nas_files:
+  - {src: isp/ppp/peers/retro-line, dest: /etc/ppp/peers/retro-line, mode: "0644", notify: restart lines}
+  - {src: local/secrets/pap-secrets, dest: /etc/ppp/pap-secrets, mode: "0600"}
+  - {src: local/secrets/chap-secrets, dest: /etc/ppp/chap-secrets, mode: "0600"}
+  - {src: isp/ppp/retro-lease, dest: /usr/local/sbin/retro-lease, mode: "0755"}
+  - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-up.d/retro-session, mode: "0755"}
+  - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-down.d/retro-session, mode: "0755"}
+  - {src: isp/ppp/systemd/retro-line1.service, dest: /etc/systemd/system/retro-line1.service, mode: "0644", notify: restart lines}
+  - {src: isp/ppp/systemd/retro-www.service, dest: /etc/systemd/system/retro-www.service, mode: "0644"}
+  - {src: isp/nas/99-retro.conf, dest: /etc/sysctl.d/99-retro.conf, mode: "0644", notify: sysctl}
+  - {src: isp/nas/nas0.interfaces, dest: /etc/network/interfaces.d/nas0, mode: "0644", notify: ifup}
+  - {src: isp/nas/br-isp1-up.interfaces, dest: /etc/network/interfaces.d/br-isp1-up, mode: "0644", notify: ifup}
+  - {src: isp/services/www-test/index.html, dest: /srv/www-test/index.html, mode: "0644"}
+  - {src: isp/services/www-test/led.gif, dest: /srv/www-test/led.gif, mode: "0644"}
+  - {src: local/secrets/gns3_server.conf, dest: /var/lib/gns3/gns3_server.conf, mode: "0640", group: gns3, notify: restart gns3}
+  - {src: isp/gns3/gns3server.service, dest: /etc/systemd/system/gns3server.service, mode: "0644", notify: restart gns3}

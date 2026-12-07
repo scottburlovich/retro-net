@@ -1,0 +1,68 @@
+; Win98 SE unattended setup for lab subscribers (Phase 8, E8-3). Rendered into ~/RetroLab/build/ with the owner's
+; product key from local/secrets/win98.env; the rendered file never enters git.
+[Setup]
+Express=1
+InstallDir="C:\WINDOWS"
+InstallType=1
+ProductKey="@PRODUCT_KEY@"
+EBD=0
+ChangeDir=0
+OptionalComponents=1
+Network=1
+System=0
+CCP=0
+CleanBoot=0
+Display=0
+DevicePath=0
+NoDirWarn=1
+TimeZone="Eastern"
+Uninstall=0
+VRC=1
+NoPrompt2Boot=1
+NoReboot=0
+ShowEula=0
+SaveSUBoot=0
+
+[NameAndOrg]
+Name="@MACHINE@"
+Org="RetroNet subscriber"
+Display=0
+
+[Network]
+ComputerName="@MACHINE@"
+Workgroup="RETRONET"
+Description="RetroNet dial-up subscriber"
+Display=0
+Clients=
+Protocols=MSTCP
+Services=
+NetCards=*PNP8387
+IgnoreDetectedNetCards=1
+ValidateNetCardResources=0
+Security=SHARE
+PassThroughAgent=
+
+[MSTCP]
+DHCP=1
+DNS=0
+WINS=0
+
+[OptionalComponents]
+"Dial-Up Networking"=1
+"HyperTerminal"=1
+"Outlook Express"=1
+"Phone Dialer"=1
+"Dial-Up Server"=0
+"Virtual Private Networking"=0
+"Microsoft Wallet"=0
+"Web TV for Windows"=0
+"Online Services"=0
+"Microsoft Chat 2.5"=0
+"NetMeeting"=0
+"Personal Web Server"=0
+
+[Install]
+AddReg=RetroRunOnce
+
+[RetroRunOnce]
+HKLM,"Software\Microsoft\Windows\CurrentVersion\RunOnce","RetroSetup",,"C:\RETRO\SETUP2.BAT"

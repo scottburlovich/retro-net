@@ -1,0 +1,78 @@
+# Retro Internet Lab
+
+A recreated 1998–2001 dial-up ISP running on an Apple Silicon Mac. Emulated Windows 98 PCs dial a fictional
+number through an emulated modem, make a **genuine PPP call** (LCP, CHAP, IPCP) to a Linux `pppd` access server,
+and browse a small private Internet: web, FTP, mail, news, IRC and DNS for `retronet.test`. Nothing in the lab can
+reach the real Internet.
+
+```
+86Box (Win98 SE, Hayes modem)  --ATDT5550142-->  127.0.0.1:5401  (sandbox-exec allows only this)
+        │ UTM/QEMU port forward, VM isolated (no egress)
+        ▼
+retrolab VM (Debian 13 arm64): socat hunt group (4 lines) → retro-lease → pppd 2.5.5 → nftables
+        │ br-isp1-up
+        ▼
+GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IRC .66   (10.65.0.0/24)
+```
+
+## What's in it
+| Area | Status |
+|---|---|
+| Isolation: fail-closed 86Box launcher under `sandbox-exec`, isolated VM, tests T1-N that can never be waived | done (Phases 1–4) |
+| Genuine PPP over the emulated modem, PAP/CHAP, period DUN settings | done (Phase 1) |
+| ISP1 in GNS3 with FRR, period services | done (Phases 2, 6) |
+| Modem handshake sounds rebuilt from the ITU V.34/V.90 texts (local 86Box patch) | done (Phase 3b) |
+| Four-line hunt group, lease-before-pppd, second subscriber, pppd 2.5.5 | done (Phase 4) |
+| One-command rebuild (`labctl`, Ansible, 86Box automation socket, unattended Win98) | in progress (Phase 8) |
+| RADIUS, NOC/staff apps, phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 5, 10, 7, 9, 11) |
+
+Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
+[`decisions.md`](docs/decisions.md), [`tests.md`](docs/tests.md) and the phase reports.
+
+## Requirements
+- Apple Silicon Mac, macOS with `sandbox-exec`, ≥ 100 GiB free (the tooling refuses to create images below that).
+- UTM 4.5.3; Ansible (ansible-core 2.21 + `ansible.posix`, `community.general`, `community.docker`).
+- 86Box: v6.0, or the locally built 7.0 with the modem-sound patch (`tools/modem-sound/`) and, for automation,
+  `-DAUTOMATION=ON`.
+- **Your own media**, never downloaded from unofficial sources: Windows 98 SE, MS-DOS 6.22 boot disk, 86Box ROMs,
+  the Debian 13 arm64 netinst ISO. Optional: a Cisco IOS image you're licensed for.
+- Synthetic secrets in `local/secrets/` (git-ignored; see the `*.example` files).
+
+## Using it
+```bash
+./labctl status                                   # VMs, isolation flag, running machines, free space
+./labctl vm start                                 # boot the NAS VM (isolated)
+./labctl test vm-egress                           # the VM must have no way out
+infrastructure/host/run-86box.sh ~/RetroLab/machines/win98-dialup-2   # the ONLY way to start 86Box
+./labctl test isolation ~/RetroLab/machines/win98-dialup-2 tests/evidence/T1N-$(date +%Y%m%d)
+./labctl test t4                                  # 4-line hunt group tests inside the VM
+./labctl --dry-run nas                            # Ansible --check --diff of the NAS config
+./labctl checkpoint my-checkpoint                 # APFS clones of every VM and machine (all stopped)
+```
+In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, then browse
+`http://www.retronet.test/`.
+
+## Rules (from [`CLAUDE.md`](CLAUDE.md))
+- **Isolation before connectivity.** The 86Box phonebook is not access control; the sandbox is. The isolation tests
+  re-run after every environment change and are never waived.
+- Read-only by default; every change ships with its inverse; state-changing scripts support `--dry-run`.
+- No binaries, disk images, ROMs, keys or real credentials in git. Evidence goes to `tests/evidence/` (git-ignored,
+  indexed in `INDEX.md`).
+- Never peer with or announce to anything real; never expose GNS3, consoles or automation beyond loopback.
+
+## Layout
+| Path | What |
+|---|---|
+| `labctl` | lab CLI (Phase 8) |
+| `infrastructure/host/` | 86Box launcher + sandbox profile, UTM bundle builder, preseeded installer |
+| `infrastructure/ansible/` | NAS install-window and offline configuration roles |
+| `infrastructure/vm/deploy-nas.sh` | previous deploy script (kept until Ansible parity is proven) |
+| `isp/` | NAS (ppp, nftables, hunt group), GNS3 topology builder, service container builds |
+| `machines/templates/` | 86Box config, phonebook, Win98 `MSBATCH.INF` templates |
+| `tools/auto86/` | client for the 86Box automation socket |
+| `tools/modem-sound/` | V.34/V.90 handshake synthesis patch and analysis |
+| `tests/` | isolation, line, service and transparency tests; `tests/guest/` runs inside Win98 |
+| `docs/` | plan, decisions, research, test catalogue, runbooks, phase approvals and reports |
+
+Personal project. The fictional names (`retronet.test`, 555-01xx numbers, private ASNs) are chosen so nothing can
+collide with the real world.

@@ -3,7 +3,10 @@
 
 Why not AppleScript: UTM 4.5.3 scripting cannot add a display and rejects port-forward updates.
 Config keys/values come from UTM v4.5.3 Configuration/*.swift (@1e0e6b2), ConfigurationVersion 4.
-Usage: make-retrolab-utm.py [--dry-run] [--isolate] <bundle-path> <installer-iso|->
+Usage: make-retrolab-utm.py [--dry-run] [--isolate] [--name=N] [--preseed-initrd=<initrd.gz>] <bundle-path> <installer-iso|->
+       (--preseed-initrd: copies the ISO's vmlinuz + the given initrd into the bundle and boots them directly
+        with "auto=true priority=critical" (Phase 8, E8-1); the installer powers off when done)
+       make-retrolab-utm.py --update --clear-boot <bundle-path>   (VM stopped: drop the direct-boot args and the ISO)
        make-retrolab-utm.py [--dry-run] [--isolate] --update <bundle-path>   (VM stopped: set memory, forwards, isolate; keeps a .bak)
 Then: open -a UTM <bundle-path>
 """
@@ -27,19 +30,19 @@ FORWARDS = [(5401, 5401), (2222, 22), (3080, 3080)] + [(p, p) for p in range(500
 def forwards():
     return [{"Protocol": "TCP", "HostAddress": "127.0.0.1", "HostPort": h, "GuestPort": g} for h, g in FORWARDS]
 
-def config(iso_name, isolate):
+def config(iso_name, isolate, name="retrolab", extra=()):
     u = lambda: str(uuid.uuid4()).upper()
     drives = [{"ImageName": "disk.qcow2", "ImageType": "Disk", "Interface": "VirtIO", "InterfaceVersion": 0, "Identifier": u(), "ReadOnly": False}]
     if iso_name:
         drives.insert(0, {"ImageName": iso_name, "ImageType": "CD", "Interface": "USB", "InterfaceVersion": 0, "Identifier": u(), "ReadOnly": True})
     return {
         "Backend": "QEMU", "ConfigurationVersion": 4,
-        "Information": {"Name": "retrolab", "IconCustom": False, "Icon": "debian", "UUID": u(),
+        "Information": {"Name": name, "IconCustom": False, "Icon": "debian", "UUID": u(),
                         "Notes": "Retro ISP NAS (repo retro-net, D1). Forwards on 127.0.0.1 only. Isolate ON outside install windows (D11)."},
         "System": {"Architecture": "aarch64", "Target": "virt", "CPU": "default", "CPUFlagsAdd": [], "CPUFlagsRemove": [],
                    "CPUCount": 2, "ForceMulticore": False, "MemorySize": MEMORY_MB, "JITCacheSize": 0},
         "QEMU": {"DebugLog": False, "UEFIBoot": True, "RNGDevice": True, "BalloonDevice": False, "TPMDevice": False,
-                 "Hypervisor": True, "TSO": False, "RTCLocalTime": False, "PS2Controller": False, "AdditionalArguments": []},
+                 "Hypervisor": True, "TSO": False, "RTCLocalTime": False, "PS2Controller": False, "AdditionalArguments": list(extra)},
         "Input": {"UsbBusSupport": "3.0", "UsbSharing": False, "MaximumUsbShare": 3},
         "Sharing": {"DirectoryShareMode": "None", "DirectoryShareReadOnly": False, "ClipboardSharing": False},
         "Display": [{"Hardware": "virtio-ramfb", "DynamicResolution": True, "UpscalingFilter": "Nearest",
@@ -52,7 +55,7 @@ def config(iso_name, isolate):
         "Sound": [],
     }
 
-def update(bundle, isolate, dry):
+def update(bundle, isolate, dry, clear_boot=False):
     path = os.path.join(bundle, "config.plist")
     if subprocess.run(["pgrep", "-f", f"QEMULauncher.*{bundle}"], capture_output=True).returncode == 0:
         sys.exit("refusing: VM is running (stop it first)")
@@ -67,25 +70,37 @@ def update(bundle, isolate, dry):
     bak = path + ".bak-" + __import__("time").strftime("%Y%m%dT%H%M%S")
     shutil.copy2(path, bak)
     cfg["System"]["MemorySize"] = MEMORY_MB; net["IsolateFromHost"] = isolate; net["PortForward"] = new["PortForward"]
+    if clear_boot:
+        cfg["QEMU"]["AdditionalArguments"] = []
+        cfg["Drive"] = [d for d in cfg["Drive"] if d["ImageType"] != "CD"]
     with open(path, "wb") as f: plistlib.dump(cfg, f)
     print(f"updated {path}; backup {bak}")
 
 def main(argv):
     dry = "--dry-run" in argv; isolate = "--isolate" in argv
+    opt = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     args = [a for a in argv if not a.startswith("--")]
     if "--update" in argv:
         if len(args) != 1: sys.exit(__doc__)
-        return update(os.path.expanduser(args[0]).rstrip("/"), isolate, dry)
+        return update(os.path.expanduser(args[0]).rstrip("/"), isolate, dry, "--clear-boot" in argv)
     if len(args) != 2: sys.exit(__doc__)
     bundle, iso = os.path.expanduser(args[0]), args[1]
     if os.path.exists(bundle): sys.exit(f"refusing: {bundle} exists (never overwrite a VM)")
     free = shutil.disk_usage(os.path.dirname(bundle) or ".").free / 1024**3
     if free < 100: sys.exit(f"refusing: {free:.0f} GiB free < 100 GiB floor")
     iso_name = None if iso == "-" else os.path.basename(iso)
-    cfg = config(iso_name, isolate)
+    data = os.path.join(bundle, "Data")
+    extra = []
+    if "preseed-initrd" in opt:  # absolute paths inside the bundle: UTM's sandbox grants the bundle, nothing else
+        extra = ["-kernel", os.path.join(data, "vmlinuz"), "-initrd", os.path.join(data, "initrd.gz"),
+                 "-append", "auto=true priority=critical"]
+    cfg = config(iso_name, isolate, opt.get("name", "retrolab"), extra)
     if dry:
-        print(f"would create {bundle} (isolate={isolate}, iso={iso_name})"); return
-    data = os.path.join(bundle, "Data"); os.makedirs(data)
+        print(f"would create {bundle} (name={cfg['Information']['Name']}, isolate={isolate}, iso={iso_name}, args={extra})"); return
+    os.makedirs(data)
+    if extra:
+        subprocess.run(["bsdtar", "-xf", iso, "-C", data, "--strip-components", "1", "install.a64/vmlinuz"], check=True)
+        shutil.copy(opt["preseed-initrd"], os.path.join(data, "initrd.gz"))
     qcow2(os.path.join(data, "disk.qcow2"))
     shutil.copy("/Applications/UTM.app/Contents/Resources/qemu/edk2-arm-vars.fd", os.path.join(data, "efi_vars.fd"))
     if iso_name:

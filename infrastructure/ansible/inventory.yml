@@ -1,0 +1,8 @@
+all:
+  hosts:
+    retrolab:
+      ansible_host: retrolab        # resolved by local/ssh_config
+    retrolab-rebuild:
+      ansible_host: retrolab-rebuild  # Phase 8 from-scratch proof (same forwards: retrolab must be stopped)
+  vars:
+    repo: "{{ playbook_dir }}/../.."

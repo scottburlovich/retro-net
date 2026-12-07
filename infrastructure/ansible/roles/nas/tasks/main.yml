@@ -1,0 +1,42 @@
+# Offline NAS config (VM isolated). Replaces infrastructure/vm/deploy-nas.sh apply.
+# Dry run: ansible-playbook nas.yml --check --diff. Each replaced file is kept next to it (backup: yes).
+- name: Refuse placeholder secrets
+  ansible.builtin.assert:
+    that: "'CHANGE-ME' not in lookup('file', repo ~ '/' ~ item)"
+    quiet: true
+  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets, local/secrets/gns3_server.conf]
+  delegate_to: localhost
+  become: false
+
+- name: NAS files
+  ansible.builtin.copy:
+    src: "{{ repo }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+    owner: root
+    group: "{{ item.group | default('root') }}"
+    backup: true
+  loop: "{{ nas_files }}"
+  loop_control: {label: "{{ item.dest }}"}
+  notify: "{{ item.notify | default(omit) }}"
+
+- name: T1-10 transparency file (bytes 0..255 x256)
+  ansible.builtin.shell: python3 -I -c 'import sys; sys.stdout.buffer.write(bytes(range(256))*256)' > /srv/www-test/allbytes.dat
+  args: {creates: /srv/www-test/allbytes.dat}
+
+- name: Firewall (validated before it replaces the live file)
+  ansible.builtin.copy:
+    src: "{{ repo }}/isp/nas/nftables.conf"
+    dest: /etc/nftables.conf
+    mode: "0644"
+    backup: true
+    validate: nft -c -f %s
+  notify: nftables
+
+- name: Services enabled and running
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [nftables, retro-www, retro-line1, gns3server]

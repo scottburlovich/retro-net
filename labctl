@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""labctl: one entry point for the Retro Internet Lab (Phase 8). Every state change supports --dry-run.
+
+  labctl status
+  labctl vm start|stop [NAME]                     UTM VM (default retrolab)
+  labctl window open|close [NAME]                 install window: Isolate off/on, restart, wait for SSH
+  labctl vm build NAME                            new VM from the Debian ISO with a preseeded unattended install
+  labctl nas | window-setup [--host H]            Ansible: offline NAS config | install-window packages and builds
+  labctl topology up|down                         GNS3 ISP1 project (isp/gns3/build-isp1.py)
+  labctl subscriber add NAME --from DIR [--baud N]  APFS-clone a machine, own phonebook, baud
+  labctl checkpoint NAME | restore NAME            D8: all machines stopped; restore moves live copies aside
+  labctl test vm-egress|t4|isolation MACHINE       isolation and line tests
+"""
+import os, plistlib, shutil, subprocess, sys, time
+
+REPO = os.path.dirname(os.path.abspath(__file__))
+LAB = os.path.expanduser("~/RetroLab")
+UTMCTL = "/Applications/UTM.app/Contents/MacOS/utmctl"
+AUTO86 = f"{LAB}/apps/86Box-local-auto/86Box.app/Contents/MacOS/86Box"
+ISO = os.path.expanduser("~/development/retro-net-media/debian/debian-13.8.0-arm64-netinst.iso")
+DRY = "--dry-run" in sys.argv
+ARGV = [a for a in sys.argv[1:] if a != "--dry-run"]
+
+def run(cmd, check=True, **kw):
+    print("+", cmd if isinstance(cmd, str) else " ".join(cmd))
+    if DRY:
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    return subprocess.run(cmd, shell=isinstance(cmd, str), check=check, text=True, **kw)
+
+def opt(name, default=None):
+    return ARGV[ARGV.index(name) + 1] if name in ARGV else default
+
+def bundle(name):
+    return f"{LAB}/vms/{name}.utm"
+
+def ssh_host(name):
+    return "retrolab" if name == "retrolab" else name
+
+def free_gib():
+    return shutil.disk_usage(LAB).free / 1024**3
+
+def guard_space():
+    if free_gib() < 100:
+        sys.exit(f"refusing: {free_gib():.0f} GiB free < 100 GiB floor (D8)")
+
+def qemu_running(name):
+    return subprocess.run(["pgrep", "-f", f"QEMULauncher.*{bundle(name)}"], capture_output=True).returncode == 0 or (
+        name == "retrolab" and subprocess.run(["pgrep", "-f", "QEMULauncher"], capture_output=True).returncode == 0
+        and subprocess.run([UTMCTL, "status", name], capture_output=True, text=True).stdout.strip() == "started")
+
+def wait_ssh(name, secs=300):
+    if DRY:
+        return
+    for _ in range(secs // 2):
+        if subprocess.run(["ssh", "-F", f"{REPO}/local/ssh_config", "-o", "BatchMode=yes", "-o", "ConnectTimeout=2",
+                           ssh_host(name), "true"], capture_output=True).returncode == 0:
+            print(f"ssh {name}: up"); return
+        time.sleep(2)
+    sys.exit(f"ssh {name}: no answer after {secs}s")
+
+def vm_stop(name):
+    run(["ssh", "-F", f"{REPO}/local/ssh_config", "-o", "BatchMode=yes", ssh_host(name), "sudo -n systemctl poweroff"],
+        check=False, capture_output=True)
+    for _ in range(90):
+        if DRY or subprocess.run([UTMCTL, "status", name], capture_output=True, text=True).stdout.strip() != "started":
+            break
+        time.sleep(1)
+    run([UTMCTL, "stop", name], check=False, capture_output=True)
+
+def utm_reload(name):
+    # UTM caches a registered VM's config: quit it, reopen the bundle (Phase 2 finding)
+    run("osascript -e 'tell application \"UTM\" to quit'", check=False)
+    if not DRY:
+        for _ in range(20):
+            if subprocess.run(["pgrep", "-x", "UTM"], capture_output=True).returncode:
+                break
+            time.sleep(1)
+    run(["open", "-g", "-a", "UTM", bundle(name)])
+    if not DRY:
+        time.sleep(5)
+
+def vm_start(name):
+    run([UTMCTL, "start", name])
+    wait_ssh(name)
+
+def window(action, name):
+    vm_stop(name)
+    run(["python3", "-I", f"{REPO}/infrastructure/host/make-retrolab-utm.py", "--update", bundle(name)]
+        + (["--isolate"] if action == "close" else []))
+    utm_reload(name)
+    vm_start(name)
+    if action == "close":
+        test_vm_egress(name)
+
+def test_vm_egress(name="retrolab"):
+    probe = ('for t in 1.1.1.1:80 192.168.1.1:80 10.0.2.2:22 deb.debian.org:80; do timeout 5 bash -c '
+             '"exec 3<>/dev/tcp/${t%:*}/${t#*:}" 2>/dev/null && echo "$t OPEN" || echo "$t blocked"; done; '
+             'echo default-routes=$(ip route | grep -c default)')
+    r = run(["ssh", "-F", f"{REPO}/local/ssh_config", "-o", "BatchMode=yes", ssh_host(name), probe],
+            capture_output=True)
+    print(r.stdout, end="")
+    if not DRY and ("OPEN" in r.stdout or "default-routes=0" not in r.stdout):
+        sys.exit("VM EGRESS NOT BLOCKED: stop here (D11)")
+
+def vm_build(name):
+    guard_space()
+    if os.path.exists(bundle(name)):
+        sys.exit(f"refusing: {bundle(name)} exists")
+    initrd = f"{LAB}/build/{name}-initrd.gz"
+    os.makedirs(f"{LAB}/build", exist_ok=True)
+    run(["bash", f"{REPO}/infrastructure/host/make-preseed-initrd.sh", ISO, name, initrd])
+    run(["python3", "-I", f"{REPO}/infrastructure/host/make-retrolab-utm.py", f"--name={name}",
+         f"--preseed-initrd={initrd}", bundle(name), ISO])
+    utm_reload(name)
+    run([UTMCTL, "start", name])
+    print("installing (the installer powers off when done; up to 60 min)")
+    for _ in range(3600 // 10):
+        if DRY or subprocess.run([UTMCTL, "status", name], capture_output=True, text=True).stdout.strip() == "stopped":
+            break
+        time.sleep(10)
+    else:
+        sys.exit("installer did not finish in 60 min")
+    run(["python3", "-I", f"{REPO}/infrastructure/host/make-retrolab-utm.py", "--update", "--clear-boot", bundle(name)])
+    utm_reload(name)
+    vm_start(name)
+
+def ansible(playbook, host):
+    cmd = ["ansible-playbook", f"infrastructure/ansible/{playbook}", "-l", host] + (["--check", "--diff"] if DRY else [])
+    print("+", " ".join(cmd))
+    subprocess.run(cmd, cwd=REPO, check=True, env={**os.environ, "ANSIBLE_CONFIG": f"{REPO}/infrastructure/ansible/ansible.cfg"})
+
+def subscriber_add(name):
+    src, baud = opt("--from"), opt("--baud")
+    if not src:
+        sys.exit("subscriber add NAME --from MACHINE_DIR [--baud N]")
+    guard_space()
+    src = os.path.abspath(os.path.expanduser(src)); dst = f"{LAB}/machines/{name}"
+    if os.path.exists(dst):
+        sys.exit(f"refusing: {dst} exists")
+    run(["cp", "-c", "-R", src, dst])
+    if DRY:
+        return
+    cfg = open(f"{dst}/86box.cfg").read().replace(src + "/", dst + "/")
+    if baud:
+        cfg = "\n".join(f"baudrate = {baud}" if l.startswith("baudrate =") else l for l in cfg.split("\n"))
+    open(f"{dst}/86box.cfg", "w").write(cfg)
+    print(f"{dst}: first start with run-86box.sh --copied")
+
+def machines_stopped():
+    return subprocess.run(["pgrep", "-f", "MacOS/86Box -R"], capture_output=True).returncode != 0
+
+def checkpoint(name):
+    guard_space()
+    if not DRY and (not machines_stopped() or any(
+            subprocess.run([UTMCTL, "status", v[:-4]], capture_output=True, text=True).stdout.strip() == "started"
+            for v in os.listdir(f"{LAB}/vms") if v.endswith(".utm"))):
+        sys.exit("refusing: stop every VM and 86Box machine first (D8)")
+    c = f"{LAB}/checkpoints/{name}"
+    if os.path.exists(c):
+        sys.exit(f"refusing: {c} exists")
+    run(["mkdir", "-p", c])
+    for v in sorted(os.listdir(f"{LAB}/vms")):
+        if v.endswith(".utm"):
+            run(["cp", "-c", "-R", f"{LAB}/vms/{v}", c])
+    for m in sorted(os.listdir(f"{LAB}/machines")):
+        run(["cp", "-c", "-R", f"{LAB}/machines/{m}", c])
+    if not DRY:
+        open(f"{c}/CHECKPOINT.txt", "w").write(
+            f"checkpoint: {name}\ncreated: {time.strftime('%FT%TZ', time.gmtime())}\n"
+            f"contents: {', '.join(sorted(os.listdir(c)))}\nrepo: git tag {name}\n"
+            "restore: labctl restore <name> (moves live dirs to checkpoints/displaced/<ts>, never deletes)\n")
+    print(f"tag it: git tag -s {name} -m 'Checkpoint {name}'")
+
+def restore(name):
+    c = f"{LAB}/checkpoints/{name}"
+    if not os.path.isdir(c):
+        sys.exit(f"no checkpoint {c}")
+    if not DRY and not machines_stopped():
+        sys.exit("refusing: stop every VM and 86Box machine first")
+    ts = time.strftime("%Y%m%dT%H%M%S"); d = f"{LAB}/checkpoints/displaced/{ts}"
+    run(["mkdir", "-p", d])
+    for item in sorted(os.listdir(c)):
+        if item == "CHECKPOINT.txt" or item.startswith("86Box"):
+            continue
+        live = f"{LAB}/vms/{item}" if item.endswith(".utm") else f"{LAB}/machines/{item}"
+        if os.path.exists(live):
+            run(["mv", live, d])
+        run(["cp", "-c", "-R", f"{c}/{item}", live])
+    print("re-run isolation now: labctl test vm-egress && labctl test isolation <machine> (mandatory after restore)")
+
+def status():
+    print(f"free: {free_gib():.0f} GiB (floor 100)")
+    for v in sorted(os.listdir(f"{LAB}/vms")):
+        if v.endswith(".utm"):
+            st = subprocess.run([UTMCTL, "status", v[:-4]], capture_output=True, text=True).stdout.strip()
+            iso = plistlib.load(open(f"{LAB}/vms/{v}/config.plist", "rb"))["Network"][0]["IsolateFromHost"]
+            print(f"vm {v[:-4]}: {st or 'unregistered'}, isolate={iso}")
+    print("86Box:", subprocess.run(["pgrep", "-fl", "MacOS/86Box -R"], capture_output=True, text=True).stdout.strip()
+          or "none running")
+
+def main():
+    if not ARGV:
+        sys.exit(__doc__)
+    c, rest = ARGV[0], ARGV[1:]
+    name = rest[1] if len(rest) > 1 and not rest[1].startswith("--") else "retrolab"
+    if c == "status":
+        status()
+    elif c == "vm" and rest[:1] == ["start"]:
+        vm_start(name)
+    elif c == "vm" and rest[:1] == ["stop"]:
+        vm_stop(name)
+    elif c == "vm" and rest[:1] == ["build"] and len(rest) == 2:
+        vm_build(rest[1])
+    elif c == "window" and rest[:1] in (["open"], ["close"]):
+        window(rest[0], name)
+    elif c in ("nas", "window-setup"):
+        ansible("nas.yml" if c == "nas" else "window.yml", opt("--host", "retrolab"))
+    elif c == "topology" and rest[:1] in (["up"], ["down"]):
+        run(["python3", "-I", f"{REPO}/isp/gns3/build-isp1.py"] + (["--dry-run"] if DRY else []) + [rest[0]],
+            cwd=REPO)
+    elif c == "subscriber" and rest[:1] == ["add"] and len(rest) >= 2:
+        subscriber_add(rest[1])
+    elif c == "checkpoint" and len(rest) == 1:
+        checkpoint(rest[0])
+    elif c == "restore" and len(rest) == 1:
+        restore(rest[0])
+    elif c == "test" and rest[:1] == ["vm-egress"]:
+        test_vm_egress(name)
+    elif c == "test" and rest[:1] == ["t4"]:
+        run(f"scp -F local/ssh_config -q tests/t4_lines.sh retrolab:/tmp/t4_lines.sh && "
+            f"ssh -F local/ssh_config -o BatchMode=yes retrolab 'sudo sh /tmp/t4_lines.sh all'", cwd=REPO)
+    elif c == "test" and rest[:1] == ["isolation"] and len(rest) == 3:
+        run(["python3", f"{REPO}/tests/t1n_auto.py", rest[1], rest[2]], env={**os.environ, "RETRO_86BOX": AUTO86})
+    else:
+        sys.exit(__doc__)
+
+if __name__ == "__main__":
+    main()

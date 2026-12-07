@@ -1,0 +1,4 @@
+# Install window only (VM Isolate off). ansible-playbook window.yml [--check --diff]
+- hosts: all
+  become: true
+  roles: [nas_window]

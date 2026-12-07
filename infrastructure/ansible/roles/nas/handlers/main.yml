@@ -1,0 +1,17 @@
+- name: nftables
+  # 120 s guard flushes the ruleset unless SSH still works afterwards (same net as deploy-nas.sh)
+  ansible.builtin.shell: |
+    systemctl stop retro-nft-guard.timer 2>/dev/null || true
+    systemd-run --unit=retro-nft-guard --on-active=120 /usr/sbin/nft flush ruleset
+    systemctl restart nftables
+- name: nft guard off
+  ansible.builtin.command: systemctl stop retro-nft-guard.timer
+  listen: nftables
+- name: sysctl
+  ansible.builtin.command: /usr/sbin/sysctl -q --system
+- name: ifup
+  ansible.builtin.shell: ifup nas0 || true; ifup br-isp1-up || true
+- name: restart lines
+  ansible.builtin.systemd_service: {name: retro-line1, state: restarted, daemon_reload: true}
+- name: restart gns3
+  ansible.builtin.systemd_service: {name: gns3server, state: restarted, daemon_reload: true}

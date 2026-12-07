@@ -1,0 +1,87 @@
+# Install window (VM Isolate OFF, 86Box off): everything that needs the network or a compiler.
+# labctl closes the window afterwards (Isolate on) and runs the isolation checks before anything else.
+- name: Restricted Docker config before the package starts dockerd (D6, E6)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: '{"iptables":false,"ip6tables":false,"ip-forward":false,"bridge":"none","ipv6":false}'
+    mode: "0644"
+
+- name: Packages (versions recorded in docs/versions.md)
+  ansible.builtin.apt:
+    update_cache: true
+    install_recommends: false
+    name: [ppp, socat, busybox-static, nftables, tcpdump, python3, docker.io, docker-cli, pipx, git,
+           build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config]
+
+- name: pppd source tarball (checked on the host before it is copied in)
+  ansible.builtin.copy:
+    src: "{{ ppp_tarball }}"
+    dest: /usr/local/src/ppp-{{ ppp_version }}.tar.gz
+    mode: "0644"
+  register: ppp_src
+
+- name: pppd tarball SHA-256
+  ansible.builtin.stat: {path: "/usr/local/src/ppp-{{ ppp_version }}.tar.gz", checksum_algorithm: sha256}
+  register: ppp_stat
+  failed_when: ppp_stat.stat.checksum != ppp_sha256
+
+- name: Build and install pppd into /usr/local (D10)
+  ansible.builtin.shell: |
+    set -e
+    cd /usr/local/src && tar xzf ppp-{{ ppp_version }}.tar.gz && cd ppp-{{ ppp_version }}
+    ./configure --prefix=/usr/local --sysconfdir=/etc --localstatedir=/var --runstatedir=/run
+    make -j2 && make install
+  args: {creates: /usr/local/sbin/pppd}
+
+- name: Divert Debian's pppd to the local build
+  ansible.builtin.shell: |
+    set -e
+    dpkg-divert --list /usr/sbin/pppd | grep -q pppd.debian || dpkg-divert --local --rename --divert /usr/sbin/pppd.debian --add /usr/sbin/pppd
+    ln -sfn /usr/local/sbin/pppd /usr/sbin/pppd
+  args: {creates: /usr/sbin/pppd.debian}
+
+- name: ubridge {{ ubridge_tag }} (not in Debian)
+  ansible.builtin.git:
+    repo: https://github.com/GNS3/ubridge
+    version: "{{ ubridge_commit }}"
+    dest: /usr/local/src/ubridge
+    depth: 1
+    refspec: "refs/tags/{{ ubridge_tag }}"
+
+- name: Build ubridge, root-owned, with capabilities
+  ansible.builtin.shell: |
+    set -e
+    make -C /usr/local/src/ubridge
+    install -m 0755 -o root -g root /usr/local/src/ubridge/ubridge /usr/local/bin/ubridge
+    setcap cap_net_admin,cap_net_raw,cap_bpf=ep /usr/local/bin/ubridge
+  args: {creates: /usr/local/bin/ubridge}
+
+- name: gns3 service user (only member of the docker group)
+  ansible.builtin.user: {name: gns3, system: true, home: /var/lib/gns3, shell: /usr/sbin/nologin, groups: docker}
+
+- name: gns3-server {{ gns3_server_version }}
+  ansible.builtin.command: pipx install gns3-server=={{ gns3_server_version }}
+  become_user: gns3
+  environment: {HOME: /var/lib/gns3}
+  args: {creates: /var/lib/gns3/.local/bin/gns3server}
+
+- name: Base images by digest
+  ansible.builtin.command: docker pull {{ item.value }}
+  loop: "{{ images | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  changed_when: false
+
+- name: Service image sources
+  ansible.builtin.copy: {src: "{{ repo }}/isp/services/", dest: /usr/local/src/retro-services/, mode: preserve}
+
+- name: Service images
+  ansible.builtin.shell: >
+    docker image inspect {{ item.name }} >/dev/null 2>&1 ||
+    docker build -t {{ item.name }} --build-arg {{ item.base_arg }}={{ images[item.base] }} /usr/local/src/retro-services/{{ item.dir }}
+  loop: "{{ service_images }}"
+  loop_control: {label: "{{ item.name }}"}
+  register: build
+  changed_when: "'Successfully' in build.stdout or 'naming to' in build.stderr"
+
+- name: Drop build-only packages (keep build-essential/libpcap-dev as Phase 2 did)
+  ansible.builtin.apt: {name: [libssl-dev, pkg-config], state: absent, purge: true}
