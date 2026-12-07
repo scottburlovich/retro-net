@@ -75,9 +75,15 @@ def utm_reload(name):
             if subprocess.run(["pgrep", "-x", "UTM"], capture_output=True).returncode:
                 break
             time.sleep(1)
-    run(["open", "-g", "-a", "UTM", bundle(name)])
-    if not DRY:
-        time.sleep(5)
+    if DRY:
+        return run(["open", "-g", "-a", "UTM", bundle(name)])
+    for i in range(10):  # LaunchServices returns -600 while the old UTM is still exiting
+        time.sleep(3)
+        if subprocess.run(["open", "-g", "-a", "UTM", bundle(name)]).returncode == 0:
+            break
+    else:
+        sys.exit("UTM did not reopen")
+    time.sleep(5)
 
 def vm_start(name):
     run([UTMCTL, "start", name])
@@ -114,9 +120,15 @@ def vm_build(name):
     utm_reload(name)
     run([UTMCTL, "start", name])
     print("installing (the installer powers off when done; up to 60 min)")
-    for _ in range(3600 // 10):
+    disk = f"{bundle(name)}/Data/disk.qcow2"
+    for i in range(3600 // 10):
         if DRY or subprocess.run([UTMCTL, "status", name], capture_output=True, text=True).stdout.strip() == "stopped":
             break
+        idle = time.time() - os.path.getmtime(disk)
+        if i % 6 == 0:
+            print(f"  {time.strftime('%T')} disk {os.path.getsize(disk) >> 20} MiB, last write {int(idle)}s ago", flush=True)
+        if idle > 600:  # d-i waits forever on a failed step; its screen is on the VM's serial pty
+            sys.exit("installer stalled: no disk writes for 10 min (a step failed; see the serial console)")
         time.sleep(10)
     else:
         sys.exit("installer did not finish in 60 min")

@@ -1,5 +1,11 @@
 # Install window (VM Isolate OFF, 86Box off): everything that needs the network or a compiler.
 # labctl closes the window afterwards (Isolate on) and runs the isolation checks before anything else.
+- name: /etc/docker before the package exists (fresh VM)
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: "0755"
+
 - name: Restricted Docker config before the package starts dockerd (D6, E6)
   ansible.builtin.copy:
     dest: /etc/docker/daemon.json

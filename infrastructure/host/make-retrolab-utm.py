@@ -5,7 +5,7 @@ Why not AppleScript: UTM 4.5.3 scripting cannot add a display and rejects port-f
 Config keys/values come from UTM v4.5.3 Configuration/*.swift (@1e0e6b2), ConfigurationVersion 4.
 Usage: make-retrolab-utm.py [--dry-run] [--isolate] [--name=N] [--preseed-initrd=<initrd.gz>] <bundle-path> <installer-iso|->
        (--preseed-initrd: copies the ISO's vmlinuz + the given initrd into the bundle and boots them directly
-        with "auto=true priority=critical" (Phase 8, E8-1); the installer powers off when done)
+        with "priority=critical" (Phase 8, E8-1); the installer powers off when done)
        make-retrolab-utm.py --update --clear-boot <bundle-path>   (VM stopped: drop the direct-boot args and the ISO)
        make-retrolab-utm.py [--dry-run] [--isolate] --update <bundle-path>   (VM stopped: set memory, forwards, isolate; keeps a .bak)
 Then: open -a UTM <bundle-path>
@@ -93,7 +93,7 @@ def main(argv):
     extra = []
     if "preseed-initrd" in opt:  # absolute paths inside the bundle: UTM's sandbox grants the bundle, nothing else
         extra = ["-kernel", os.path.join(data, "vmlinuz"), "-initrd", os.path.join(data, "initrd.gz"),
-                 "-append", "auto=true priority=critical"]
+                 "-append", "priority=critical"]  # UTM splits args on spaces: one token only; /preseed.cfg in the initrd loads without auto=true
     cfg = config(iso_name, isolate, opt.get("name", "retrolab"), extra)
     if dry:
         print(f"would create {bundle} (name={cfg['Information']['Name']}, isolate={isolate}, iso={iso_name}, args={extra})"); return

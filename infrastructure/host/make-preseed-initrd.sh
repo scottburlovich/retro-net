@@ -16,7 +16,8 @@ echo "initrd: $iso:install.a64/initrd.gz + preseed($host, user $RETROLAB_USER) -
 [[ -f $hk ]] || ssh-keygen -q -t ed25519 -N '' -C "$host" -f "$hk"
 echo "[127.0.0.1]:2222 $(cut -d' ' -f1,2 "$hk.pub")" > "local/ssh_known_hosts_$host"
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-hash=$(openssl passwd -6 "$RETROLAB_PASS")
+hash=$(/opt/homebrew/opt/openssl@3/bin/openssl passwd -6 -stdin <<<"$RETROLAB_PASS")  # macOS LibreSSL has no -6
+[[ $hash == '$6$'* ]] || { echo "password hash failed" >&2; exit 1; }
 sed -e "s|@HOSTNAME@|$host|g" -e "s|@USER@|$RETROLAB_USER|g" -e "s|@HASH@|$hash|" \
     infrastructure/host/preseed/preseed.cfg.tmpl > "$w/preseed.cfg"
 cp $S/retrolab_ed25519.pub "$w/authorized_keys"; cp "$hk" "$w/ssh_host_ed25519_key"; cp "$hk.pub" "$w/ssh_host_ed25519_key.pub"

@@ -60,3 +60,14 @@ class Guest:
         except (ValueError, OSError):
             pass
         self.proc.wait(60)
+
+    def close(self):
+        """Power off on error paths: a held 86Box left behind keeps the disk image open."""
+        try:
+            self.a.cmd("quit")
+        except (ValueError, OSError):
+            pass
+        try:
+            self.proc.wait(20)
+        except Exception:
+            self.proc.kill(); self.proc.wait(10)

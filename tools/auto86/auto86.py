@@ -13,6 +13,7 @@ KEYS.update({s: (KEYS[u][0], True) for s, u in _SHIFTED.items()})
 KEYS.update({'~': (0x29, True), '|': (0x2B, True)})
 NAMED = {"enter": 0x1C, "esc": 0x01, "tab": 0x0F, "space": 0x39, "bksp": 0x0E, "up": 0x148, "down": 0x150,
          "left": 0x14B, "right": 0x14D, "alt": 0x38, "ctrl": 0x1D, "shift": 0x2A, "win": 0x15B, "del": 0x153,
+         "pgup": 0x149, "pgdn": 0x151, "home": 0x147, "end": 0x14F,
          **{f"f{i}": 0x3A + i for i in range(1, 11)}, "f11": 0x57, "f12": 0x58}
 SHIFT = 0x2A
 

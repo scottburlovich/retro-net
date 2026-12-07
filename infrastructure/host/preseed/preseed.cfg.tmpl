@@ -36,10 +36,12 @@ d-i grub-installer/only_debian boolean true
 d-i grub-installer/force-efi-extra-removable boolean true
 d-i finish-install/reboot_in_progress note
 d-i debian-installer/exit/poweroff boolean true
+# No "\n" anywhere in late_command: debconf makes it a newline and preseed_command splits on it (E8-1).
 d-i preseed/late_command string \
   mkdir -p /target/home/@USER@/.ssh; cp /authorized_keys /target/home/@USER@/.ssh/authorized_keys; \
   in-target chown -R @USER@:@USER@ /home/@USER@/.ssh; in-target chmod 700 /home/@USER@/.ssh; \
-  echo '@USER@ ALL=(ALL) NOPASSWD: ALL' > /target/etc/sudoers.d/labadmin; chmod 440 /target/etc/sudoers.d/labadmin; \
+  echo '@USER@ ALL=(ALL) NOPASSWD: ALL' > /target/etc/sudoers.d/@USER@; chmod 440 /target/etc/sudoers.d/@USER@; \
   rm -f /target/etc/ssh/ssh_host_*; cp /ssh_host_ed25519_key /ssh_host_ed25519_key.pub /target/etc/ssh/; \
   chmod 600 /target/etc/ssh/ssh_host_ed25519_key; \
-  printf 'PasswordAuthentication no\nHostKey /etc/ssh/ssh_host_ed25519_key\n' > /target/etc/ssh/sshd_config.d/retro.conf
+  echo 'PasswordAuthentication no' > /target/etc/ssh/sshd_config.d/retro.conf; \
+  echo 'HostKey /etc/ssh/ssh_host_ed25519_key' >> /target/etc/ssh/sshd_config.d/retro.conf
