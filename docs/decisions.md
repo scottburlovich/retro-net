@@ -90,12 +90,15 @@ ipparam isp1-line1
 - No Terraform UTM provider was found, and GNS3 is built through its own API. Packer would need a host QEMU install (`tests/evidence/DRAFT-P5-11-20261207/tooling-packages.txt`).
 - Win98 installs unattended via `MSBATCH.INF`, driven by the 86Box automation Unix socket on a local `AUTOMATION=ON` build. Never TCP, never `--automation-allow-remote`.
 
-## D13 — NOC stack: period tools in current versions + a Django app · Proposed (2026-12-06, `phase-10-approval.md`)
+## D13 — NOC stack: period tools in current versions + a Django app · Accepted (owner, 2026-12-07; built in Phase 10)
 - Nagios, MRTG, SmokePing, net-snmp, rsyslog, nfdump/softflowd, RANCID: Debian 13 arm64 packages.
 - Customers, billing and tickets: Django 4.2 LTS (Debian) on the Phase 5 PostgreSQL.
-- Runs in a separate isolated `noc` VM, reached only on `127.0.0.1:8080`.
+- Runs in a separate isolated `noc` VM, reached only on `127.0.0.1:8098`. Amended from 8080: Docker Desktop holds 8080 on this host, and QEMU won't start with a taken forward port.
+- MRTG samples every 5 minutes: shorter intervals need rrdtool, which isn't installed.
+- One staff login: nginx `auth_request` asks Django before serving Nagios, MRTG, SmokePing or gitweb.
 
-## D14 — Management network 10.99.0.0/24 over a QEMU loopback socket link; NAS is the policy point · Proposed (2026-12-06, `phase-10-approval.md`)
+## D14 — Management network 10.99.0.0/24 over a QEMU loopback socket link; NAS is the policy point · Accepted (owner, 2026-12-07; built in Phase 10)
 - No host-only or bridged interfaces.
 - Subscribers can never reach `10.99.0.0/24` or the backend LAN `10.65.1.0/24`. The NAS forward chain enforces this, and T5-07/T10-09 test it.
+- Amended: the link is a connectionless UDP socket netdev (`udp=127.0.0.1:5601,localaddr=127.0.0.1:5600` and the mirror), not `listen=`/`connect=` TCP. Either VM can start or restart first. Host listeners: UDP 5600/5601 on 127.0.0.1 only.
 

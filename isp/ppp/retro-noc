@@ -1,0 +1,25 @@
+#!/bin/sh
+# retro-noc — forced command for the NOC's SSH key (user noc, via sudo; Phase 10). Only these requests are accepted:
+#   kick USER   end USER's call (retro-kick)
+#   leases      live leases (retro-stat leases)
+#   config      tar stream of NAS config files (no secrets) + each FRR router's running config, for the NOC git backup
+set -eu
+set -- ${SSH_ORIGINAL_COMMAND:-}
+case "${1:-}" in
+kick) [ $# -eq 2 ] || exit 2; exec /usr/local/sbin/retro-kick "$2" ;;
+leases) exec /usr/local/sbin/retro-stat leases ;;
+config)
+  t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+  mkdir -p "$t/nas" "$t/routers"
+  # secrets (pap/chap-secrets, radius servers) and the SNMP community stay out of the backup
+  tar -C / -cf - --exclude='etc/ppp/*-secrets*' --exclude='etc/ppp/radius/servers*' --exclude='*.bak*' --exclude='*~' \
+      etc/ppp etc/nftables.conf etc/sysctl.d/99-retro.conf etc/network/interfaces.d etc/rsyslog.d \
+      etc/systemd/system/retro-line1.service etc/docker/daemon.json 2>/dev/null | tar -C "$t/nas" -xf -
+  grep -v '^rocommunity' /etc/snmp/snmpd.conf > "$t/nas/snmpd.conf" 2>/dev/null || true
+  for c in $(docker ps --format '{{.Names}}' | grep -E '^GNS3\.R[0-9]+\.'); do
+    r=$(echo "$c" | cut -d. -f2)
+    docker exec "$c" vtysh -c 'show running-config' | grep -v '^Building configuration' > "$t/routers/$r.conf"
+  done
+  tar -C "$t" -cf - nas routers ;;
+*) echo "retro-noc: not allowed" >&2; exit 1 ;;
+esac

@@ -1,0 +1,4 @@
+# /etc/network/interfaces.d/mgmt — NOC management LAN 10.99.0.0/24 (Phase 10): QEMU socket link to the noc VM only
+auto enp0s8
+iface enp0s8 inet static
+    address 10.99.0.10/24

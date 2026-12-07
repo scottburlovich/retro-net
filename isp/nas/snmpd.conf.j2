@@ -1,0 +1,10 @@
+# /etc/snmp/snmpd.conf — NAS (Phase 10): read-only, mgmt address, NOC host only. Community from local/secrets/noc.env.
+agentaddress udp:10.99.0.10:161
+rocommunity {{ noc_env.SNMP_COMMUNITY }} 10.99.0.30
+sysName retrolab
+sysLocation ISP1 POP, modem bank
+# NET-SNMP-EXTEND-MIB: lines in use (MRTG gauge), subscriber bytes (nft counters), live leases (who's online)
+extend lines /usr/bin/sudo -n /usr/local/sbin/retro-stat lines
+extend pppbytes /usr/bin/sudo -n /usr/local/sbin/retro-stat pppbytes
+extend leases /usr/bin/sudo -n /usr/local/sbin/retro-stat leases
+extend line1 /usr/bin/sudo -n /usr/local/sbin/retro-stat line1

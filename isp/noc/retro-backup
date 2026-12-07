@@ -1,0 +1,13 @@
+#!/bin/sh
+# retro-backup — NAS config + every FRR router's running config into git (Phase 10; root; nightly timer or on demand:
+# systemctl start retro-backup). The NAS side is the forced-command "config" (no secrets). View: /gitweb/.
+set -eu
+R=/var/lib/retro-backup/configs
+[ -d "$R/.git" ] || { git init -q "$R"; git -C "$R" config user.name "NOC backup"; git -C "$R" config user.email noc@retronet.test; }
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+ssh -i /etc/retro-noc/kick_ed25519 -o BatchMode=yes -o ConnectTimeout=10 -o UserKnownHostsFile=/etc/retro-noc/known_hosts \
+    noc@10.99.0.10 config | tar -C "$t" -xf -
+[ -d "$t/nas" ] || { echo "retro-backup: no data from the NAS" >&2; exit 1; }
+rm -rf "$R/nas" "$R/routers"; cp -a "$t/nas" "$t/routers" "$R/"
+git -C "$R" add -A
+if git -C "$R" diff --cached --quiet; then echo "no changes"; else git -C "$R" commit -qm "config backup $(date -u +%FT%TZ)"; git -C "$R" log --oneline -1; fi

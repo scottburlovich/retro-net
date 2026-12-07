@@ -14,6 +14,9 @@ retrolab VM (Debian 13 arm64): socat hunt group (4 lines) → retro-lease → pp
         ▼
 GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IRC .66   (10.65.0.0/24)
             R1 → SW2 → AAA .12 (FreeRADIUS) · DB .54 (PostgreSQL)              (10.65.1.0/24, no subscriber access)
+
+noc VM (Debian 13, isolated) 10.99.0.30 ── QEMU UDP socket link on 127.0.0.1 ── retrolab 10.99.0.10 (mgmt, NAS-filtered)
+        Nagios · MRTG · SmokePing · rsyslog · nfcapd · gitweb · Django staff app    → http://127.0.0.1:8098/
 ```
 
 ## What's in it
@@ -26,7 +29,8 @@ GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IR
 | Four-line hunt group, lease-before-pppd, second subscriber, pppd 2.5.5 | done (Phase 4) |
 | One-command rebuild (`labctl`, Ansible, 86Box automation socket, unattended Win98) | done (Phase 8) |
 | RADIUS AAA (FreeRADIUS + PostgreSQL), accounting, plans, `ispctl` | done (Phase 5) |
-| NOC/staff apps, phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 10, 7, 9, 11) |
+| NOC VM: monitoring, graphs, logs, flows, config backups; customers, provisioning, billing, tickets | done (Phase 10) |
+| Phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 7, 9, 11) |
 
 Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
 [`decisions.md`](docs/decisions.md), [`tests.md`](docs/tests.md) and the phase reports.
@@ -49,6 +53,8 @@ infrastructure/host/run-86box.sh ~/RetroLab/machines/win98-dialup-2   # the ONLY
 ./labctl test isolation ~/RetroLab/machines/win98-dialup-2 tests/evidence/T1N-$(date +%Y%m%d)
 ./labctl test t4                                  # 4-line hunt group tests inside the VM
 ssh -F local/ssh_config retrolab sudo ispctl sessions   # who is online (RADIUS accounting)
+./labctl vm start noc                             # NOC VM; then http://127.0.0.1:8098/ (staff logins in local/secrets/noc.env)
+tests/t10_web.py pages                            # every NOC page behind the staff login
 ./labctl --dry-run nas                            # Ansible --check --diff of the NAS config
 ./labctl checkpoint my-checkpoint                 # APFS clones of every VM and machine (all stopped)
 ./labctl restore my-checkpoint                    # live copies move to checkpoints/displaced/, then re-run T1-N
@@ -62,6 +68,9 @@ tools/win98-build.py win98-new tests/evidence/W98-$(date +%Y%m%d)   # Win98 SE f
 ./labctl test isolation ~/RetroLab/machines/win98-new tests/evidence/T1N-$(date +%Y%m%d)
 tools/win98-dun.py ~/RetroLab/machines/win98-new tests/evidence/DUN-$(date +%Y%m%d)  # saves the PPP password, dials once
 ./labctl subscriber add win98-two --from ~/RetroLab/machines/win98-new --baud 33600
+tools/noc-seed.py && tools/radius-seed.py         # NOC secrets (SNMP, staff, kick key, probe user)
+./labctl vm build noc && ./labctl window-setup --host noc && ./labctl window close noc
+./labctl nas && ./labctl nas --host noc           # NAS mgmt side, then the NOC apps (one Ansible playbook)
 ```
 In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, then browse
 `http://www.retronet.test/`.
@@ -82,6 +91,7 @@ In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, 
 | `infrastructure/ansible/` | NAS install-window and offline configuration roles |
 | (retired) `deploy-nas.sh` | replaced by Ansible after T8-03 parity; old `rollback <ts>` inverses: `git show 08190bb:infrastructure/vm/deploy-nas.sh` |
 | `isp/` | NAS (ppp, nftables, hunt group), GNS3 topology builder, service container builds |
+| `isp/noc/` | NOC VM: Django app, Nagios/MRTG/SmokePing/rsyslog/nginx configs, backup scripts |
 | `machines/templates/` | 86Box config, phonebook, Win98 `MSBATCH.INF` templates |
 | `tools/auto86/` | client for the 86Box automation socket |
 | `tools/modem-sound/` | V.34/V.90 handshake synthesis patch and analysis |

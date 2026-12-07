@@ -100,3 +100,16 @@
 | T5-08 | passed 2026-12-07 | T5-20261207/T5-aaa.txt | t60 plan: call ended at 60 s, Stop cause Session-Timeout |
 | T5-09 | passed 2026-12-07 | T5-20261207/T5-aaa.txt | ispctl sessions = the 4 client addresses; 4 leases |
 | T5-R | passed 2026-12-07 | T5-20261207/T5-R-t4.txt, T5-R-t6.txt | T4-01..04 over RADIUS; T2-01 DNS and T6-01 portal/search/~dialtest over a scripted PPP call |
+| T10-BUILD | done 2026-12-07 | T10-BUILD-20261207/ | noc VM build (first attempt: host 8080 taken, QEMU never started; web moved to 8098), install windows on noc and retrolab, egress checks after closing both, NAS/NOC plays |
+| T10-N | passed 2026-12-07 | T10-N-20261207/vm-egress.txt, host-listeners.txt, T1N/SUMMARY | noc and retrolab: all probes blocked, no default route; QEMU listeners only on 127.0.0.1 (TCP 2222/2223/3080/5000-5009/5401/8098, UDP 5600/5601); paced T1-N on win98-e2e 11/11 dials, batch 290 s, 0 packets to targets |
+| T10-01 | passed 2026-12-07 | T10-FINAL-20261207/T10-01.txt | 19 Nagios services OK; WWW stopped: HTTP CRITICAL 51 s, HARD 112 s; OK 51 s after start; alerts in /var/mail/noc |
+| T10-02 | passed 2026-12-07 | T10-FINAL-20261207/T10-02.txt | MRTG lines-in-use peak 4 with four held calls; subscriber traffic ~32 kB/s graphed |
+| T10-03 | passed 2026-12-07 | T10-FINAL-20261207/T10-03.txt | CHAP and retro-lease lines on noc 3 s after dialling |
+| T10-04 | passed 2026-12-07 | T10-FINAL-20261207/T10-04.txt | customer lee42 created via the web app only; RADIUS dial-in 10.64.1.10; SMTP→POP3 mail received (scripted POP3, not OE); ~lee42 page served |
+| T10-05 | passed 2026-12-07 | T10-FINAL-20261207/T10-05.txt | disabled: no address; re-enabled: dial ok; Kick: "kicked 1", 0 leases, 0 pppd |
+| T10-06 | passed 2026-12-07 | T10-FINAL-20261207/T10-06.txt | 4 scripted calls: 4 online rows, 0 mismatches; NAS leases 4, pppd 8 (2 per call) |
+| T10-07 | passed 2026-12-07 | T10-FINAL-20261207/T10-07.txt | first run failed (float rounding 0.61 vs 0.62); after the Decimal fix, page hours = sum(radacct) for 6 users; invoice renders |
+| T10-08 | passed 2026-12-07 | T10-FINAL-20261207/T10-08.txt | R1 description change committed as a git diff by retro-backup; reverted |
+| T10-09 | passed 2026-12-07 | T10-FINAL-20261207/T10-09.txt | from a subscriber: 10.99.0.30/10.99.0.10/10.65.1.x blocked, drop counters 18 -> 27; service LAN reachable |
+| T10-10 | passed 2026-12-07 | T10-FINAL-20261207/T10-10.txt | subscriber 10.64.1.10 is the top talker on /flows/ |
+| T10-dev | superseded 2026-12-07 | T10-20261207, T10-20261207b..e | development runs while fixing the client helpers, NNTP ACL, MRTG path, inet rendering, Dovecot uid floor |

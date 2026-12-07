@@ -4,5 +4,7 @@ all:
       ansible_host: retrolab        # resolved by local/ssh_config
     retrolab-rebuild:
       ansible_host: retrolab-rebuild  # Phase 8 from-scratch proof (same forwards: retrolab must be stopped)
+    noc:
+      ansible_host: noc             # Phase 10 NOC VM (127.0.0.1:2223)
   vars:
     repo: "{{ playbook_dir }}/../.."

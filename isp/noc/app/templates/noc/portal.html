@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}
+<h2>Network status</h2>
+<table><tr><th>Modem lines in use</th><td class="num">{{ lines }} / 4</td></tr>
+<tr><th>Open RADIUS sessions</th><td class="num">{{ online }}</td></tr>
+<tr><th>Nagios services</th><td>{% if svc is None %}no status yet{% else %}{{ svc|length }} checked, {{ bad|length }} not OK{% endif %}</td></tr></table>
+{% if bad %}<h3>Problems</h3><table><tr><th>Host</th><th>Service</th><th>State</th><th>Output</th></tr>
+{% for s in bad %}<tr><td>{{ s.host }}</td><td>{{ s.service }}</td><td class="{{ s.state }}">{{ s.state }}</td><td>{{ s.output }}</td></tr>{% endfor %}</table>
+{% elif svc %}<p class="OK" style="padding:4px">All services OK.</p>{% endif %}
+<h3>Graphs</h3><p><a href="/mrtg/lines.html"><img src="/mrtg/lines-day.png" alt="lines in use"></a>
+<a href="/mrtg/ppp.html"><img src="/mrtg/ppp-day.png" alt="subscriber traffic"></a></p>
+{% endblock %}

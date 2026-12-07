@@ -10,8 +10,15 @@
 - name: sysctl
   ansible.builtin.command: /usr/sbin/sysctl -q --system
 - name: ifup
-  ansible.builtin.shell: ifup nas0 || true; ifup br-isp1-up || true
+  ansible.builtin.shell: ifup nas0 || true; ifup br-isp1-up || true; ifup enp0s8 || true
 - name: restart lines
   ansible.builtin.systemd_service: {name: retro-line1, state: restarted, daemon_reload: true}
 - name: restart gns3
   ansible.builtin.systemd_service: {name: gns3server, state: restarted, daemon_reload: true}
+- name: restart snmpd
+  ansible.builtin.systemd_service: {name: snmpd, state: restarted}
+- name: restart rsyslog
+  ansible.builtin.systemd_service: {name: rsyslog, state: restarted}
+- name: restart softflowd
+  ansible.builtin.systemd_service: {name: retro-softflowd, state: restarted, daemon_reload: true}
+  ignore_errors: "{{ ansible_check_mode }}"

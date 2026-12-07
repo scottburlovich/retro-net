@@ -1,0 +1,19 @@
+#!/bin/sh
+# retro-stat lines|pppbytes|leases — NOC data for snmpd extend (Phase 10; run via sudo by Debian-snmp, read-only).
+#   lines:    number of held line leases (pppd holds the flock while the call is up)
+#   pppbytes: bytes to subscribers, then bytes from subscribers (nft named counters, since boot)
+#   leases:   "<ip> <user>" per held lease (user from the ip-up session file)
+#   line1:    state of the hunt-group listener (retro-line1.service)
+set -u
+D=/run/retro-isp/lease; S=/run/retro-isp/session
+held() { [ -e "$1" ] && ! flock -n -s "$1" true 2>/dev/null; }
+case "${1:-}" in
+lines) n=0; for f in "$D"/10.64.1.*; do held "$f" && n=$((n + 1)); done; echo $n ;;
+pppbytes) for c in ppp_down ppp_up; do nft list counter inet retro $c | sed -n 's/.*bytes \([0-9]*\).*/\1/p'; done ;;
+leases) for f in "$D"/10.64.1.*; do
+          held "$f" || continue; ip=${f##*/}
+          echo "$ip $(cut -d' ' -f1 "$S/$ip" 2>/dev/null || echo '?')"
+        done ;;
+line1) systemctl is-active retro-line1 ;;
+*) echo "usage: retro-stat lines|pppbytes|leases|line1" >&2; exit 2 ;;
+esac

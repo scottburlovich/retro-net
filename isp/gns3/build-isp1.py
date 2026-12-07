@@ -25,8 +25,9 @@ H = C + "www/html/"
 NODES = {
     "Cloud-NAS": {"node_type": "cloud", "properties": {"ports_mapping": [
         {"interface": "br-isp1-up", "name": "br-isp1-up", "port_number": 0, "type": "ethernet"}]}},
-    "R1": docker(FRR, 3, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
-                                         "etc/frr/vtysh.conf": C + "r1/vtysh.conf"}),
+    "R1": docker("retro-r1:1", 3, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
+                                                  "etc/frr/vtysh.conf": C + "r1/vtysh.conf",
+                                                  "etc/frr/snmpd.conf": "local/secrets/r1-snmpd.conf"}),  # Phase 10
     # GNS3 2.2's ethernet_switch needs Dynamips; SW1 is a Linux bridge in a Docker node (FRR image has iproute2)
     "SW1": {"node_type": "docker", "properties": {"image": FRR, "adapters": 8, "console_type": "none",
             "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3 4 5 6 7; do ip link set eth$i master br0; "
@@ -34,7 +35,7 @@ NODES = {
     "SW2": {"node_type": "docker", "properties": {"image": FRR, "adapters": 4, "console_type": "none",
             "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3; do ip link set eth$i master br0; "
                              "ip link set eth$i up; done; ip link set br0 up; exec sleep infinity'"}},
-    "AAA": docker("retro-aaa:1", 1, ["/etc/retro"], {
+    "AAA": docker("retro-aaa:2", 1, ["/etc/retro"], {
         "etc/retro/radius.env": "local/secrets/radius.env", "etc/retro/users.sql": "local/secrets/radius-users.sql",
         "etc/retro/site-default": C + "aaa/site-default", "etc/retro/plans.sql": C + "aaa/plans.sql",
         "etc/network/interfaces": C + "aaa/interfaces"}),
@@ -49,8 +50,9 @@ NODES = {
         "usr/share/nginx/html/led.gif": "isp/services/www-test/led.gif", "etc/retro/vsftpd.conf": C + "www/vsftpd.conf",
         "etc/retro/users": U, "home/dialtest/public_html/index.html": C + "www/dialtest-index.html",
         "etc/network/interfaces": C + "www/interfaces"}),
-    "MAIL": docker("retro-mail:1", 1, ["/etc/retro", "/home"], {
+    "MAIL": docker("retro-mail:2", 1, ["/etc/retro", "/home", "/var/vmail"], {
         "etc/retro/main.cf": C + "mail/main.cf", "etc/retro/dovecot.conf": C + "mail/dovecot.conf",
+        "etc/retro/radius.env": "local/secrets/radius.env",
         "etc/retro/users": U, "etc/network/interfaces": C + "mail/interfaces"}),
     "NEWS": docker("retro-news:1", 1, ["/etc/retro", "/var/spool/news"], {
         "etc/retro/readers.conf": C + "news/readers.conf", "etc/network/interfaces": C + "news/interfaces"}),

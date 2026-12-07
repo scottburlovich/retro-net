@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Invoice {{ u.username }} {{ month }}{% endblock %}{% block body %}
+<table style="width:600px"><tr><td>
+<h2>RetroNet Internet Services</h2><p>1 Modem Way, Lab City<br>support@retronet.test &middot; 555-0100</p>
+<h3>INVOICE {{ month }}-{{ u.username|upper }}</h3>
+<p><b>Bill to:</b> {% if acc %}{{ acc.customer.name }}<br>{{ acc.customer.address }}<br>{{ acc.customer.phone }}{% else %}{{ u.username }}{% endif %}</p>
+<table><tr><th>Item</th><th>Amount</th></tr>
+<tr><td>{{ u.plan|title }} plan, {{ month }}</td><td class="num">${{ u.total }}</td></tr>
+<tr><td>Usage: {{ u.calls }} calls, {{ u.hours }} h ({{ u.extra }} extra h billed)</td><td></td></tr>
+<tr><th>Total due</th><th class="num">${{ u.total }}</th></tr></table>
+<h4>Calls</h4><table><tr><th>Start (UTC)</th><th>End</th><th>Seconds</th><th>IP</th><th>Ended by</th></tr>
+{% for c in calls %}<tr><td>{{ c.acctstarttime|date:"Y-m-d H:i" }}</td><td>{{ c.acctstoptime|date:"H:i"|default:"online" }}</td>
+<td class="num">{{ c.acctsessiontime }}</td><td>{{ c.ip }}</td><td>{{ c.acctterminatecause }}</td></tr>{% endfor %}</table>
+<p><small>Fictional invoice for a lab ISP. Do not pay.</small></p>
+</td></tr></table><p class="noprint"><a href="javascript:print()">Print</a></p>
+{% endblock %}

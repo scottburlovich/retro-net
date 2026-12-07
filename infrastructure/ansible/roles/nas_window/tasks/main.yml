@@ -9,15 +9,17 @@
 - name: Restricted Docker config before the package starts dockerd (D6, E6)
   ansible.builtin.copy:
     dest: /etc/docker/daemon.json
-    content: '{"iptables":false,"ip6tables":false,"ip-forward":false,"bridge":"none","ipv6":false}'
+    content: '{"iptables":false,"ip6tables":false,"ip-forward":false,"bridge":"none","ipv6":false,"log-driver":"journald"}'  # journald: container logs reach rsyslog -> NOC (Phase 10)
     mode: "0644"
+  register: daemon_json
 
 - name: Packages (versions recorded in docs/versions.md)
   ansible.builtin.apt:
     update_cache: true
     install_recommends: false
     name: [ppp, socat, busybox-static, nftables, tcpdump, python3, docker.io, docker-cli, pipx, git,
-           build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config, freeradius-utils]
+           build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config, freeradius-utils,
+           snmpd, softflowd, rsyslog]  # Phase 10: NOC data sources
 
 - name: pppd source tarball (checked on the host before it is copied in)
   ansible.builtin.copy:
@@ -79,6 +81,10 @@
   become_user: gns3
   environment: {HOME: /var/lib/gns3}
   args: {creates: /var/lib/gns3/.local/bin/gns3server}
+
+- name: dockerd picks up a changed daemon.json (stops running GNS3 nodes; run labctl topology down and up afterwards)
+  ansible.builtin.systemd_service: {name: docker, state: restarted}
+  when: daemon_json.changed and not ansible_check_mode
 
 - name: Base images by digest
   ansible.builtin.command: docker pull {{ item.value }}

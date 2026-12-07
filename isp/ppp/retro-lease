@@ -11,6 +11,7 @@ for n in 10 11 12 13; do
     exec 9>"$D/10.64.1.$n"
     if flock -n 9; then
         k=$((n - 9))
+        logger -t retro-lease "line$k: lease 10.64.1.$n"   # Phase 10: the NOC log search sees every call
         exec "$PPPD" call retro-line "10.64.0.1:10.64.1.$n" ipparam "isp1-line$k" logfile "/var/log/retro-isp/ppp-line$k.log"
     fi
 done

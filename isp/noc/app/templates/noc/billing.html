@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}
+<h2>Billing {{ month }}</h2><form class="noprint">Month <input name="month" value="{{ month }}" size="7"> <input type="submit" value="Show"></form>
+<table><tr><th>User</th><th>Plan</th><th>Calls</th><th>Hours</th><th>Extra hours</th><th>Octets in/out</th><th>Amount</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.username }}</td><td>{{ r.plan }}</td><td class="num">{{ r.calls }}</td><td class="num">{{ r.hours }}</td>
+<td class="num">{{ r.extra }}</td><td class="num">{{ r.octets_in }} / {{ r.octets_out }}</td><td class="num">${{ r.total }}</td>
+<td><a href="/billing/{{ r.username }}/{{ month }}/">invoice</a></td></tr>
+{% empty %}<tr><td colspan="8">No usage.</td></tr>{% endfor %}</table>
+<p><small>Hours = sum of radacct session times for calls started this month (open calls up to their last interim update).</small></p>
+{% endblock %}

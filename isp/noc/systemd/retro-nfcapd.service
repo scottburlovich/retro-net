@@ -1,0 +1,9 @@
+[Unit]
+Description=nfcapd: NetFlow v5 from the NAS softflowd (Phase 10)
+After=network-online.target
+[Service]
+ExecStartPre=/usr/bin/install -d -m 0755 /var/cache/nfdump
+ExecStart=/usr/bin/nfcapd -w /var/cache/nfdump -p 2055 -t 60 -S 1
+Restart=always
+[Install]
+WantedBy=multi-user.target

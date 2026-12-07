@@ -26,6 +26,13 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 
 - Debian trixie-slim: `debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0`
 - Phase 6 local builds (`isp/services/*/Dockerfile`, tag `:1`): retro-www (nginx digest + vsftpd 3.0.5), retro-mail (Alpine digest + postfix 3.11.8 + dovecot 2.4.5), retro-irc (ngircd 28), retro-news (trixie-slim + inn2 2.7.3-1)
+- Phase 10 local builds: retro-r1:1 (FRR digest + Alpine net-snmp, `isp/services/r1/`), retro-mail:2 (adds postfix-pgsql 3.11.8, dovecot-pgsql 2.4.5), retro-aaa:2 (NOC radtest client). Earlier tags (`retro-mail:1`, `retro-aaa:1`) stay as the inverse.
+
+## NOC VM `noc` (Phase 10, Debian 13 arm64; `tests/evidence/T10-BUILD-20261207/noc-window.out`)
+- nginx 1.26.3-3+deb13u12, fcgiwrap 1.1.0-16+b1, python3-django 4.2.30, python3-psycopg2 2.9.10, gunicorn 23.0.0
+- nagios4 4.4.6-4.1+deb13u2 (+ monitoring-plugins-basic 2.4.0), mrtg 2.17.10, smokeping 2.8.2, snmp 5.9.4, rsyslog 8.2504.0, nfdump 1.7.5
+- gitweb/git 2.47.3, postgresql-client 17, freeradius-utils 3.2.7
+- NAS additions: snmpd 5.9.4, softflowd 1.1.1, rsyslog 8.2504.0
 
 ## Host
 - 86Box v6.0, UTM 4.5.3 (see research.md inventory)

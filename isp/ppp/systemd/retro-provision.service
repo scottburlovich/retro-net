@@ -1,0 +1,6 @@
+[Unit]
+Description=Retro ISP: NOC provisioning (web space, FTP) from the retro-db queue (Phase 10)
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/retro-provision

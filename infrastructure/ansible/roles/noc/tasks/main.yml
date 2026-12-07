@@ -1,0 +1,114 @@
+# Offline NOC configuration (VM isolated; packages came in the install window, role noc_window). Phase 10.
+- name: Mgmt LAN interface (routes to the ISP1 LANs via the NAS only)
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/mgmt.interfaces", dest: /etc/network/interfaces.d/mgmt, mode: "0644"}
+  notify: ifup mgmt
+
+- name: retronoc group (web app and Nagios read the NOC secrets)
+  ansible.builtin.group: {name: retronoc, system: true}
+
+- name: www-data and nagios in retronoc
+  ansible.builtin.user: {name: "{{ item }}", groups: retronoc, append: true}
+  loop: [www-data, nagios]
+  ignore_errors: "{{ ansible_check_mode }}"  # the group is created by the task above
+
+- name: /etc/retro-noc
+  ansible.builtin.file: {path: /etc/retro-noc, state: directory, mode: "0750", owner: root, group: retronoc}
+
+- name: NOC secrets (synthetic, local/secrets)
+  ansible.builtin.copy: {src: "{{ repo }}/local/secrets/{{ item }}", dest: "/etc/retro-noc/{{ item }}", mode: "0640", owner: root, group: retronoc}
+  loop: [noc.env, radius.env]
+  notify: restart noc-web
+
+- name: Kick/backup key to the NAS (forced command retro-noc there)
+  ansible.builtin.copy: {src: "{{ repo }}/local/secrets/noc_kick_ed25519", dest: /etc/retro-noc/kick_ed25519, mode: "0600", owner: www-data, group: www-data}
+
+- name: NAS host key for 10.99.0.10 (from the pinned host-side known_hosts of retrolab, local/ssh_known_hosts)
+  ansible.builtin.copy:
+    dest: /etc/retro-noc/known_hosts
+    mode: "0644"
+    content: "{{ lookup('file', repo ~ '/local/ssh_known_hosts').split('\n') | select('match', '^\\[127.0.0.1\\]:2222 ') | map('regex_replace', '^\\S+ ', '10.99.0.10 ') | join('\n') }}\n"
+
+- name: gitweb config
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/gitweb.conf", dest: /etc/retro-noc/gitweb.conf, mode: "0644"}
+
+- name: Django app
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/app/", dest: /opt/retro-noc/app/, mode: preserve, owner: root, group: root}
+  notify: restart noc-web
+
+- name: Local Nagios plugin dir
+  ansible.builtin.file: {path: /usr/local/lib/nagios, state: directory, mode: "0755"}
+
+- name: Scripts
+  ansible.builtin.copy: {src: "{{ repo }}/{{ item.src }}", dest: "{{ item.dest }}", mode: "0755"}
+  loop:
+    - {src: isp/noc/retro-check, dest: /usr/local/lib/nagios/retro-check}
+    - {src: isp/noc/retro-backup, dest: /usr/local/sbin/retro-backup}
+
+- name: systemd units
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/systemd/{{ item }}", dest: "/etc/systemd/system/{{ item }}", mode: "0644"}
+  loop: [noc-web.service, retro-nfcapd.service, retro-backup.service, retro-backup.timer, retro-pgdump.service, retro-pgdump.timer]
+  notify: restart noc-web
+
+- name: nginx site
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/nginx-noc.conf", dest: /etc/nginx/sites-available/retro-noc, mode: "0644"}
+  notify: reload nginx
+
+- name: nginx site enabled, Debian default off
+  ansible.builtin.file: {src: /etc/nginx/sites-available/retro-noc, dest: /etc/nginx/sites-enabled/retro-noc, state: link}
+  notify: reload nginx
+
+- name: nginx default site off
+  ansible.builtin.file: {path: /etc/nginx/sites-enabled/default, state: absent}
+  notify: reload nginx
+
+- name: Nagios checks
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/nagios-retro.cfg", dest: /etc/nagios4/conf.d/retro.cfg, mode: "0644"}
+  notify: restart nagios
+
+- name: NOC mailbox for Nagios alerts
+  ansible.builtin.file: {path: /var/mail/noc, state: touch, owner: nagios, group: mail, mode: "0660", modification_time: preserve, access_time: preserve}
+
+- name: MRTG config (community from noc.env)
+  ansible.builtin.template: {src: "{{ repo }}/isp/noc/mrtg.cfg.j2", dest: /etc/mrtg/mrtg.cfg, mode: "0640", owner: root, group: mrtg}  # mrtg.service runs --fhs: /etc/mrtg/mrtg.cfg
+  vars: {c: "{{ noc_env.SNMP_COMMUNITY }}"}
+  notify: restart mrtg
+
+- name: Old misplaced MRTG config gone (first Phase 10 run wrote /etc/mrtg.cfg, which --fhs never reads)
+  ansible.builtin.file: {path: /etc/mrtg.cfg, state: absent}
+
+- name: MRTG work dir
+  ansible.builtin.file: {path: /var/www/mrtg, state: directory, owner: mrtg, group: mrtg, mode: "0755"}
+
+- name: MRTG index page
+  ansible.builtin.shell: indexmaker --title="RetroNet ISP1 graphs" /etc/mrtg/mrtg.cfg > /var/www/mrtg/index.html
+  args: {creates: /var/www/mrtg/index.html}
+
+- name: SmokePing targets
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/smokeping-Targets", dest: /etc/smokeping/config.d/Targets, mode: "0644"}
+  notify: restart smokeping
+
+- name: SmokePing CGI URL
+  ansible.builtin.lineinfile: {path: /etc/smokeping/config.d/General, regexp: '^cgiurl', line: "cgiurl   = http://127.0.0.1:8098/smokeping/smokeping.cgi"}
+  notify: restart smokeping
+
+- name: rsyslog receives from the NAS
+  ansible.builtin.copy: {src: "{{ repo }}/isp/noc/rsyslog-remote.conf", dest: /etc/rsyslog.d/10-retro-remote.conf, mode: "0644"}
+  notify: restart rsyslog
+
+- name: gitweb may read the root-owned backup repo
+  community.general.git_config: {scope: system, name: safe.directory, value: /var/lib/retro-backup/configs}
+
+- name: Backup repo dir
+  ansible.builtin.file: {path: /var/lib/retro-backup, state: directory, mode: "0755"}
+
+- name: Debian's nfdump instance off (retro-nfcapd replaces it)
+  ansible.builtin.systemd_service: {name: nfdump, enabled: false, state: stopped}
+  failed_when: false
+
+- name: Mgmt LAN and configs first (noc-web needs retro-db)
+  ansible.builtin.meta: flush_handlers
+
+- name: Services
+  ansible.builtin.systemd_service: {name: "{{ item }}", enabled: true, state: started, daemon_reload: true}
+  loop: [nginx, fcgiwrap.socket, noc-web, nagios4, mrtg, smokeping, rsyslog, retro-nfcapd, retro-backup.timer, retro-pgdump.timer]
+  ignore_errors: "{{ ansible_check_mode }}"

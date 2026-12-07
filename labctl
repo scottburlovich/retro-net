@@ -18,6 +18,7 @@ LAB = os.path.expanduser("~/RetroLab")
 UTMCTL = "/Applications/UTM.app/Contents/MacOS/utmctl"
 AUTO86 = f"{LAB}/apps/86Box-local-auto/86Box.app/Contents/MacOS/86Box"
 ISO = os.path.expanduser("~/development/retro-net-media/debian/debian-13.8.0-arm64-netinst.iso")
+SSH_PORTS = {"noc": "2223"}  # host forward to :22 (make-retrolab-utm.py PROFILES); NAS VMs use 2222
 DRY = "--dry-run" in sys.argv
 ARGV = [a for a in sys.argv[1:] if a != "--dry-run"]
 
@@ -68,7 +69,12 @@ def vm_stop(name):
     run([UTMCTL, "stop", name], check=False, capture_output=True)
 
 def utm_reload(name):
-    # UTM caches a registered VM's config: quit it, reopen the bundle (Phase 2 finding)
+    # UTM caches a registered VM's config: quit it, reopen the bundle (Phase 2 finding).
+    # Quitting UTM kills every VM it runs: power the others off cleanly first, start them again at the end (Phase 10).
+    ls = "" if DRY else subprocess.run([UTMCTL, "list"], capture_output=True, text=True).stdout
+    others = [f[2] for f in (l.split() for l in ls.splitlines()[1:]) if len(f) >= 3 and f[1] == "started" and f[2] != name]
+    for o in others:
+        vm_stop(o)
     run("osascript -e 'tell application \"UTM\" to quit'", check=False)
     if not DRY:
         for _ in range(20):
@@ -84,6 +90,8 @@ def utm_reload(name):
     else:
         sys.exit("UTM did not reopen")
     time.sleep(5)
+    for o in others:
+        vm_start(o)
 
 def vm_start(name):
     run([UTMCTL, "start", name])
@@ -114,7 +122,8 @@ def vm_build(name):
         sys.exit(f"refusing: {bundle(name)} exists")
     initrd = f"{LAB}/build/{name}-initrd.gz"
     os.makedirs(f"{LAB}/build", exist_ok=True)
-    run(["bash", f"{REPO}/infrastructure/host/make-preseed-initrd.sh", ISO, name, initrd])
+    run(["bash", f"{REPO}/infrastructure/host/make-preseed-initrd.sh", ISO, name, initrd],
+        env={**os.environ, "SSH_PORT": SSH_PORTS.get(name, "2222")})
     run(["python3", "-I", f"{REPO}/infrastructure/host/make-retrolab-utm.py", f"--name={name}",
          f"--preseed-initrd={initrd}", bundle(name), ISO])
     utm_reload(name)
@@ -132,6 +141,8 @@ def vm_build(name):
         time.sleep(10)
     else:
         sys.exit("installer did not finish in 60 min")
+    if not DRY and os.path.getsize(disk) < 512 << 20:  # QEMU can fail to start (e.g. a forward port in use): "stopped" at once
+        sys.exit(f"VM stopped before installing (disk {os.path.getsize(disk) >> 20} MiB); see UTM's QEMU error")
     run(["python3", "-I", f"{REPO}/infrastructure/host/make-retrolab-utm.py", "--update", "--clear-boot", bundle(name)])
     utm_reload(name)
     vm_start(name)

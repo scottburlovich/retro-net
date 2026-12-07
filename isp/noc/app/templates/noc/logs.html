@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h2>Log search</h2><form>Text (user, IP, program) <input name="q" value="{{ q }}" size="24">
+Day <input name="day" value="{{ day }}" size="12" placeholder="2026-12-07"> <input type="submit" value="Search"></form>
+<p><small>NAS, containers and FreeRADIUS via rsyslog; last 500 matches.</small></p>
+<pre style="background:#fff;border:1px solid #808080;padding:4px">{% for h in hits %}{{ h }}
+{% empty %}{% if q or day %}No matches.{% endif %}{% endfor %}</pre>
+{% endblock %}

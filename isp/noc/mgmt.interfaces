@@ -1,0 +1,6 @@
+# /etc/network/interfaces.d/mgmt — NOC on the management LAN (Phase 10). Only the ISP1 LANs, through the NAS; no default route.
+auto enp0s8
+iface enp0s8 inet static
+    address 10.99.0.30/24
+    up ip route add 10.64.255.0/30 via 10.99.0.10
+    up ip route add 10.65.0.0/23 via 10.99.0.10

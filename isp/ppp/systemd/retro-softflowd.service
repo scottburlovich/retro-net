@@ -1,0 +1,11 @@
+[Unit]
+Description=Retro ISP: NetFlow v5 of subscriber traffic (br-isp1-up, no NAT) to nfcapd on the NOC (Phase 10)
+After=network-online.target gns3server.service
+Wants=network-online.target
+[Service]
+# -d: foreground; maxlife 60 s so a long download shows up within a minute
+ExecStart=/usr/sbin/softflowd -d -i br-isp1-up -n 10.99.0.30:2055 -v 5 -t maxlife=60 -t general=60
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target

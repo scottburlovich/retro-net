@@ -1,4 +1,8 @@
 # Offline NAS configuration (run with the VM isolated). ansible-playbook nas.yml [--check --diff]
-- hosts: all
+- hosts: all:!noc
   become: true
   roles: [nas]
+
+- hosts: noc
+  become: true
+  roles: [noc]

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Nagios plugins the Debian basic set lacks (Phase 10). Exit 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN.
+  retro-check dns SERVER NAME EXPECTED_IP     A-record query over UDP
+  retro-check lines                           NAS modem lines in use (snmpd extend), WARNING at 4 of 4
+  retro-check line1                           NAS hunt-group listener (retro-line1) active
+  retro-check radius                          Access-Request for the probe user via radtest (expects Accept)
+  retro-check pgsql                           SELECT 1 on retro-db as the radius role
+Secrets from /etc/retro-noc/*.env (readable by the nagios group)."""
+import os, random, socket, struct, subprocess, sys
+
+ETC = "/etc/retro-noc"
+
+def env(name):
+    return {k: v.strip('"') for k, v in (l.strip().split("=", 1) for l in open(f"{ETC}/{name}") if "=" in l)}
+
+def done(code, msg):
+    print(["OK", "WARNING", "CRITICAL", "UNKNOWN"][code], "-", msg)
+    sys.exit(code)
+
+def dns(server, name, want):
+    qid = random.randrange(65536)
+    q = struct.pack(">HHHHHH", qid, 0x0100, 1, 0, 0, 0) + b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0\0\1\0\1"
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+    try:
+        s.sendto(q, (server, 53)); r = s.recv(512)
+    except OSError as e:
+        done(2, f"{server}: {e}")
+    if struct.unpack(">H", r[:2])[0] != qid or r[3] & 15:
+        done(2, f"{name}: rcode {r[3] & 15}")
+    got = {socket.inet_ntoa(r[i:i + 4]) for i in range(12, len(r) - 3) if r[i - 10:i - 8] == b"\0\1" and r[i - 2:i] == b"\0\4"}
+    done(0 if want in got else 2, f"{name} -> {', '.join(sorted(got)) or 'nothing'}")
+
+def lines():
+    oid = "1.3.6.1.4.1.8072.1.3.2.3.1.1.5." + ".".join(str(ord(c)) for c in "lines")
+    r = subprocess.run(["snmpget", "-v2c", "-c", env("noc.env")["SNMP_COMMUNITY"], "-Oqv", "-t", "3", "10.99.0.10", oid],
+                       capture_output=True, text=True)
+    if r.returncode or not r.stdout.strip().strip('"').isdigit():
+        done(2, "NAS SNMP: no answer")
+    n = int(r.stdout.strip().strip('"'))
+    done(1 if n >= 4 else 0, f"{n} of 4 lines in use, {4 - n} free | lines={n};4;;0;4")
+
+def line1():
+    oid = "1.3.6.1.4.1.8072.1.3.2.3.1.1.5." + ".".join(str(ord(c)) for c in "line1")
+    r = subprocess.run(["snmpget", "-v2c", "-c", env("noc.env")["SNMP_COMMUNITY"], "-Oqv", "-t", "3", "10.99.0.10", oid],
+                       capture_output=True, text=True)
+    state = r.stdout.strip().strip('"') or "no answer"
+    done(0 if state == "active" else 2, f"retro-line1 {state}")
+
+def radius():
+    e = env("radius.env"); p = env("noc.env")
+    r = subprocess.run(["radtest", "-t", "pap", "nocprobe", p["PROBE_PASS"], "10.65.1.12", "0", e["RADIUS_SECRET"]],
+                       capture_output=True, text=True, timeout=15)
+    done(0 if "Access-Accept" in r.stdout else 2, "Access-Accept for nocprobe" if "Access-Accept" in r.stdout else
+         (r.stdout.strip().splitlines() or ["no reply"])[-1])
+
+def pgsql():
+    r = subprocess.run(["psql", "-h", "10.65.1.54", "-U", "radius", "-d", "radius", "-Atc", "SELECT count(*) FROM radacct"],
+                       capture_output=True, text=True, env={**os.environ, "PGPASSWORD": env("radius.env")["DB_PASS"], "PGCONNECT_TIMEOUT": "5"})
+    done(0 if r.returncode == 0 else 2, f"radacct rows: {r.stdout.strip()}" if r.returncode == 0 else r.stderr.strip()[:120])
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    try:
+        {"dns": lambda: dns(*a[1:4]), "lines": lines, "line1": line1, "radius": radius, "pgsql": pgsql}[a[0]]()
+    except (KeyError, IndexError, TypeError):
+        done(3, __doc__.splitlines()[0])

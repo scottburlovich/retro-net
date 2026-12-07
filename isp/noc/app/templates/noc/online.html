@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<h2>Who's online</h2>{% if flash %}<p class="flash">{{ flash }}</p>{% endif %}
+{% if not nas_ok %}<p class="flash">The NAS did not answer SNMP: leases unknown.</p>{% endif %}
+<table><tr><th>User</th><th>IP</th><th>Line</th><th>Since (UTC)</th><th>Online</th><th>Octets in/out</th><th>NAS lease</th><th></th></tr>
+{% for a in acct %}<tr{% if not a.agree %} class="bad"{% endif %}><td>{{ a.username }}</td><td>{{ a.ip }}</td><td>{{ a.nasportid }}</td>
+<td>{{ a.acctstarttime|date:"Y-m-d H:i:s" }}</td><td>{{ a.online }}</td><td class="num">{{ a.acctinputoctets }} / {{ a.acctoutputoctets }}</td>
+<td>{{ a.lease|default:"none" }}</td>
+<td><form method="post" action="/kick/{{ a.username }}/">{% csrf_token %}<input type="submit" value="Kick"></form></td></tr>
+{% empty %}<tr><td colspan="8">Nobody online.</td></tr>{% endfor %}
+{% for o in orphans %}<tr class="bad"><td>{{ o.user }}</td><td>{{ o.ip }}</td><td colspan="4">lease held, no open RADIUS session</td><td>{{ o.user }}</td><td></td></tr>{% endfor %}
+</table><p><small>Red rows: RADIUS accounting and the NAS leases disagree.</small></p>
+{% endblock %}

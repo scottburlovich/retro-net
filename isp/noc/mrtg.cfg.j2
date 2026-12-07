@@ -1,0 +1,45 @@
+# /etc/mrtg/mrtg.cfg — NOC graphs over SNMP (Phase 10). Community from local/secrets/noc.env. Daemon, 5-minute samples (MRTG minimum without rrdtool).
+RunAsDaemon: Yes
+Interval: 5
+WorkDir: /var/www/mrtg
+Options[_]: growright, bits
+EnableIPv6: no
+
+# NAS modem lines in use (snmpd extend "lines"), 0-4
+Target[lines]: 1.3.6.1.4.1.8072.1.3.2.3.1.1.5.108.105.110.101.115&1.3.6.1.4.1.8072.1.3.2.3.1.1.5.108.105.110.101.115:{{ c }}@10.99.0.10:::::2
+MaxBytes[lines]: 4
+Options[lines]: gauge, nopercent, growright, integer
+Title[lines]: Modem lines in use
+PageTop[lines]: <h1>ISP1 modem bank: lines in use</h1>
+YLegend[lines]: lines
+ShortLegend[lines]: lines
+LegendI[lines]: in use
+LegendO[lines]:
+
+# All subscriber traffic (nft counters on the NAS: to subscribers / from subscribers)
+Target[ppp]: 1.3.6.1.4.1.8072.1.3.2.4.1.2.8.112.112.112.98.121.116.101.115.1&1.3.6.1.4.1.8072.1.3.2.4.1.2.8.112.112.112.98.121.116.101.115.2:{{ c }}@10.99.0.10:::::2
+MaxBytes[ppp]: 28000
+Title[ppp]: Subscriber traffic (all ppp lines)
+PageTop[ppp]: <h1>ISP1 subscriber traffic</h1>
+LegendI[ppp]: to subscribers
+LegendO[ppp]: from subscribers
+
+Target[nas-uplink]: #br-isp1-up:{{ c }}@10.99.0.10:::::2
+MaxBytes[nas-uplink]: 12500000
+Title[nas-uplink]: NAS uplink br-isp1-up
+PageTop[nas-uplink]: <h1>NAS uplink to R1</h1>
+
+Target[r1-eth0]: #eth0:{{ c }}@10.64.255.2:::::2
+MaxBytes[r1-eth0]: 12500000
+Title[r1-eth0]: R1 eth0 (to NAS)
+PageTop[r1-eth0]: <h1>R1 eth0</h1>
+
+Target[r1-eth1]: #eth1:{{ c }}@10.64.255.2:::::2
+MaxBytes[r1-eth1]: 12500000
+Title[r1-eth1]: R1 eth1 (service LAN)
+PageTop[r1-eth1]: <h1>R1 eth1</h1>
+
+Target[r1-eth2]: #eth2:{{ c }}@10.64.255.2:::::2
+MaxBytes[r1-eth2]: 12500000
+Title[r1-eth2]: R1 eth2 (backend LAN)
+PageTop[r1-eth2]: <h1>R1 eth2</h1>

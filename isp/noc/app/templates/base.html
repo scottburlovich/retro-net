@@ -1,0 +1,23 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html><head><title>{% block title %}RetroNet NOC{% endblock %}</title>
+<style>
+body { background: #c0c0c0; font-family: Verdana, Arial, sans-serif; font-size: 13px; margin: 8px; }
+.bar { background: #000080; color: #fff; padding: 4px 8px; font-weight: bold; }
+.bar a { color: #fff; margin-right: 12px; } .bar .me { float: right; font-weight: normal; }
+table { border-collapse: collapse; background: #fff; } td, th { border: 1px solid #808080; padding: 2px 6px; }
+th { background: #dcdcdc; text-align: left; } .OK { background: #9f9; } .WARNING { background: #ff6; }
+.CRITICAL { background: #f66; } .UNKNOWN { background: #fc6; } .bad { background: #fcc; } .num { text-align: right; }
+.flash { background: #ffffe0; border: 1px solid #808000; padding: 4px; margin: 6px 0; }
+@media print { .bar, .noprint { display: none; } body { background: #fff; } }
+</style></head><body>
+<div class="bar">RetroNet ISP1 NOC &nbsp;
+<a href="/">Status</a><a href="/online/">Who's online</a><a href="/admin/noc/customer/">Customers</a>
+<a href="/admin/noc/account/">Accounts</a><a href="/billing/">Billing</a><a href="/admin/noc/ticket/">Tickets</a>
+<a href="/logs/">Logs</a><a href="/flows/">Flows</a><a href="/nagios4/">Nagios</a><a href="/mrtg/">MRTG</a>
+<a href="/smokeping/">SmokePing</a><a href="/gitweb/">Configs</a>
+{% if user.is_authenticated %}<span class="me">{{ user.get_username }} |
+<form method="post" action="/accounts/logout/" style="display:inline">{% csrf_token %}<input type="submit" value="Log out"></form></span>{% endif %}
+</div>
+{% block body %}{% endblock %}
+<hr><small>RetroNet is fictional. No real payments, ever.</small>
+</body></html>

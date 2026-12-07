@@ -5,3 +5,7 @@ ev=up; case "$0" in *ip-down*) ev=down;; esac
 printf '{"ts":"%s","event":"%s","iface":"%s","local":"%s","remote":"%s","peer":"%s","ipparam":"%s","connect_time":"%s","bytes_sent":"%s","bytes_rcvd":"%s"}\n' \
   "$(date -u +%FT%TZ)" "$ev" "$1" "$4" "$5" "${PEERNAME:-}" "$6" "${CONNECT_TIME:-}" "${BYTES_SENT:-}" "${BYTES_RCVD:-}" \
   >> /var/log/retro-isp/sessions.jsonl
+# Phase 10: "<user> <pppd pid>" per live address, for retro-stat leases (who's online) and retro-kick
+case "$6" in isp1-line*) ;; *) exit 0 ;; esac   # NAS-side calls only (test clients on this host run ip-up too)
+mkdir -p /run/retro-isp/session
+if [ $ev = up ]; then echo "${PEERNAME:-?} ${PPPD_PID:-0}" > "/run/retro-isp/session/$5"; else rm -f "/run/retro-isp/session/$5"; fi

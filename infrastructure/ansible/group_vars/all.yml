@@ -14,10 +14,11 @@ images:
 service_images:
   - {name: "retro-dns:1", dir: dns, base_arg: ALPINE, base: alpine}
   - {name: "retro-www:1", dir: www, base_arg: BASE, base: nginx}
-  - {name: "retro-mail:1", dir: mail, base_arg: BASE, base: alpine}
+  - {name: "retro-mail:2", dir: mail, base_arg: BASE, base: alpine}   # :2 = pgsql lookups (Phase 10); :1 kept as the inverse
+  - {name: "retro-r1:1", dir: r1, base_arg: BASE, base: frr}         # FRR + net-snmp (Phase 10)
   - {name: "retro-irc:1", dir: irc, base_arg: BASE, base: alpine}
   - {name: "retro-news:1", dir: news, base_arg: BASE, base: trixie}
-  - {name: "retro-aaa:1", dir: aaa, base_arg: BASE, base: trixie}
+  - {name: "retro-aaa:2", dir: aaa, base_arg: BASE, base: trixie}    # :2 = NOC radtest client (Phase 10)
   - {name: "retro-db:1", dir: db, base_arg: BASE, base: trixie}
 # repo source -> VM destination
 nas_files:
@@ -43,3 +44,15 @@ nas_files:
   - {src: isp/services/www-test/led.gif, dest: /srv/www-test/led.gif, mode: "0644"}
   - {src: local/secrets/gns3_server.conf, dest: /var/lib/gns3/gns3_server.conf, mode: "0640", group: gns3, notify: restart gns3}
   - {src: isp/gns3/gns3server.service, dest: /etc/systemd/system/gns3server.service, mode: "0644", notify: restart gns3}
+  # Phase 10: NOC management LAN, snmpd extends, kick/provision, syslog and flow export
+  - {src: isp/nas/mgmt.interfaces, dest: /etc/network/interfaces.d/mgmt, mode: "0644", notify: ifup}
+  - {src: isp/ppp/retro-stat, dest: /usr/local/sbin/retro-stat, mode: "0755"}
+  - {src: isp/ppp/retro-kick, dest: /usr/local/sbin/retro-kick, mode: "0755"}
+  - {src: isp/ppp/retro-noc, dest: /usr/local/sbin/retro-noc, mode: "0755"}
+  - {src: isp/ppp/retro-provision, dest: /usr/local/sbin/retro-provision, mode: "0755"}
+  - {src: isp/ppp/systemd/retro-provision.service, dest: /etc/systemd/system/retro-provision.service, mode: "0644"}
+  - {src: isp/ppp/systemd/retro-provision.timer, dest: /etc/systemd/system/retro-provision.timer, mode: "0644"}
+  - {src: isp/ppp/systemd/retro-softflowd.service, dest: /etc/systemd/system/retro-softflowd.service, mode: "0644", notify: restart softflowd}
+  - {src: isp/nas/rsyslog-noc.conf, dest: /etc/rsyslog.d/90-noc.conf, mode: "0644", notify: restart rsyslog}
+# Phase 10 NOC secrets (local/secrets/noc.env from tools/noc-seed.py): SNMP_COMMUNITY, DJANGO_SECRET, NOC_STAFF
+noc_env: "{{ dict(lookup('file', repo ~ '/local/secrets/noc.env').splitlines() | select('search', '=') | map('split', '=', 1)) }}"

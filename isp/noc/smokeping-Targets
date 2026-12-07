@@ -1,0 +1,28 @@
+*** Targets ***
+probe = FPing
+menu = Top
+title = RetroNet ISP1 latency
+remark = SmokePing from the NOC (Phase 10)
+
++ ISP1
+menu = ISP1
+title = ISP1 hosts
+
+++ NAS
+host = 10.99.0.10
+++ R1
+host = 10.64.255.2
+++ DNS
+host = 10.65.0.53
+++ WWW
+host = 10.65.0.80
+++ MAIL
+host = 10.65.0.25
+++ NEWS
+host = 10.65.0.119
+++ IRC
+host = 10.65.0.66
+++ AAA
+host = 10.65.1.12
+++ DB
+host = 10.65.1.54

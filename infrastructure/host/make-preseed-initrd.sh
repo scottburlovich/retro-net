@@ -14,7 +14,7 @@ hk=$S/${host}_host_ed25519
 echo "initrd: $iso:install.a64/initrd.gz + preseed($host, user $RETROLAB_USER) -> $out; host key $hk"
 [[ $dry == 1 ]] && exit 0
 [[ -f $hk ]] || ssh-keygen -q -t ed25519 -N '' -C "$host" -f "$hk"
-echo "[127.0.0.1]:2222 $(cut -d' ' -f1,2 "$hk.pub")" > "local/ssh_known_hosts_$host"
+echo "[127.0.0.1]:${SSH_PORT:-2222} $(cut -d' ' -f1,2 "$hk.pub")" > "local/ssh_known_hosts_$host"  # SSH_PORT: the VM's 127.0.0.1 forward to :22
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 hash=$(/opt/homebrew/opt/openssl@3/bin/openssl passwd -6 -stdin <<<"$RETROLAB_PASS")  # macOS LibreSSL has no -6
 [[ $hash == '$6$'* ]] || { echo "password hash failed" >&2; exit 1; }

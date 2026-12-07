@@ -1,0 +1,15 @@
+- name: ifup mgmt
+  ansible.builtin.shell: ifup enp0s8 || true
+- name: restart noc-web
+  ansible.builtin.systemd_service: {name: noc-web, state: restarted, daemon_reload: true}
+  ignore_errors: "{{ ansible_check_mode }}"
+- name: reload nginx
+  ansible.builtin.shell: nginx -t && systemctl reload nginx
+- name: restart nagios
+  ansible.builtin.shell: nagios4 -v /etc/nagios4/nagios.cfg >/dev/null && systemctl restart nagios4
+- name: restart mrtg
+  ansible.builtin.systemd_service: {name: mrtg, state: restarted}
+- name: restart smokeping
+  ansible.builtin.systemd_service: {name: smokeping, state: restarted}
+- name: restart rsyslog
+  ansible.builtin.systemd_service: {name: rsyslog, state: restarted}

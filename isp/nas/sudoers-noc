@@ -1,0 +1,4 @@
+# /etc/sudoers.d/retro-noc (Phase 10): snmpd extends and the NOC's forced-command key, nothing else
+Defaults:noc env_keep += "SSH_ORIGINAL_COMMAND"
+Debian-snmp ALL=(root) NOPASSWD: /usr/local/sbin/retro-stat
+noc ALL=(root) NOPASSWD: /usr/local/sbin/retro-noc

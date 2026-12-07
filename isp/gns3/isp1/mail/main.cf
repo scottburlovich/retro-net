@@ -18,3 +18,9 @@ smtpd_banner = $myhostname ESMTP RetroNet Mail
 maillog_file = /dev/stdout
 alias_maps = lmdb:/etc/postfix/aliases
 alias_database = lmdb:/etc/postfix/aliases
+# Phase 10: NOC-created mailboxes. Not a UNIX user -> local(8) hands off to virtual(8), which looks them up in retro-db.
+local_recipient_maps = proxy:unix:passwd.byname $alias_maps pgsql:/etc/postfix/pgsql-mailbox.cf
+fallback_transport = virtual
+virtual_mailbox_base = /var/vmail
+virtual_mailbox_maps = pgsql:/etc/postfix/pgsql-mailbox.cf
+# virtual_uid_maps/gid_maps/minimum_uid: the image's vmail user, set by retro-start (postconf -e)

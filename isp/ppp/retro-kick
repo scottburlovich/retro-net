@@ -1,0 +1,14 @@
+#!/bin/sh
+# retro-kick USER — end USER's call(s) (Phase 10). pppd's radius plugin takes no RADIUS Disconnect, so the NOC kicks
+# through this forced-command SSH path. SIGTERM: pppd sends LCP Terminate, runs ip-down, exits; the lease flock drops.
+set -eu
+u=${1:-}; echo "$u" | grep -Eqx '[a-z0-9._-]{1,32}' || { echo "retro-kick: bad user" >&2; exit 2; }
+n=0
+for f in /run/retro-isp/session/10.64.1.*; do
+  [ -e "$f" ] || continue
+  read -r peer pid < "$f" || continue
+  [ "$peer" = "$u" ] || continue
+  grep -qa pppd "/proc/$pid/cmdline" 2>/dev/null || continue   # stale file: never signal an unrelated PID
+  kill -TERM "$pid"; n=$((n + 1)); logger -t retro-kick "kicked $u (pppd $pid, ${f##*/})"
+done
+echo "kicked $n"

@@ -1,0 +1,6 @@
+[Unit]
+Description=Nightly pg_dump of retro-db (radius DB: RADIUS + NOC tables) into the noc VM (Phase 10)
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/retro-noc/radius.env
+ExecStart=/bin/sh -c 'install -d -m 0700 /var/backups/retro-noc && PGPASSWORD="$DB_PASS" pg_dump -h 10.65.1.54 -U radius radius | gzip > /var/backups/retro-noc/radius-$(date -u +%%F).sql.gz && ls -1t /var/backups/retro-noc/radius-*.sql.gz | tail -n +15 | xargs -r rm -f'

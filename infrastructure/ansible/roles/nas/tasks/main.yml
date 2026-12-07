@@ -39,13 +39,40 @@
     validate: nft -c -f %s
   notify: nftables
 
+- name: snmpd (Phase 10; read-only for the NOC, community from local/secrets/noc.env)
+  ansible.builtin.template: {src: "{{ repo }}/isp/nas/snmpd.conf.j2", dest: /etc/snmp/snmpd.conf, mode: "0600", owner: Debian-snmp, group: Debian-snmp, backup: true}
+  notify: restart snmpd
+  ignore_errors: "{{ ansible_check_mode }}"  # Debian-snmp exists only after the install window
+
+- name: sudo rules for snmpd extends and the NOC key (validated)
+  ansible.builtin.copy: {src: "{{ repo }}/isp/nas/sudoers-noc", dest: /etc/sudoers.d/retro-noc, mode: "0440", validate: visudo -cf %s}
+
+- name: noc user (forced-command SSH only; no password)
+  ansible.builtin.user: {name: noc, system: true, shell: /bin/sh, home: /var/lib/noc, password: "!"}
+
+- name: NOC key, restricted to retro-noc
+  ansible.posix.authorized_key:
+    user: noc
+    exclusive: true
+    key: "{{ lookup('file', repo ~ '/local/secrets/noc_kick_ed25519.pub') }}"
+    key_options: 'command="/usr/bin/sudo -n /usr/local/sbin/retro-noc",from="10.99.0.30",restrict'
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Interfaces, firewall and sysctl first (snmpd binds the mgmt address)
+  ansible.builtin.meta: flush_handlers
+
 - name: Services enabled and running
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: true
     state: started
     daemon_reload: true
-  loop: [nftables, retro-www, retro-line1, gns3server]
+  loop: [nftables, retro-www, retro-line1, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer]
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Debian's own softflowd instance off (retro-softflowd replaces it)
+  ansible.builtin.systemd_service: {name: softflowd, enabled: false, state: stopped}
+  failed_when: false
 
 - name: Accounting-On at boot only (oneshot waits up to 5 min for retro-aaa; starting it here would block the play)
   ansible.builtin.systemd_service: {name: retro-acct-on, enabled: true, daemon_reload: true}

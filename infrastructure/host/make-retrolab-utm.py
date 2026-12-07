@@ -23,12 +23,27 @@ def qcow2(path, size=16 * 1024**3, cb=16):
         f.write(struct.pack('>4H', 1, 1, 1, 1).ljust(cs, b'\0'))
         f.write(b'\0' * cs)
 
-MEMORY_MB = 3072  # Phase 2: Docker + gns3server + containers (Phase 1 was 1536)
-# (host, guest) TCP forwards, always on 127.0.0.1: transport, SSH, GNS3 API, GNS3 consoles (D9)
-FORWARDS = [(5401, 5401), (2222, 22), (3080, 3080)] + [(p, p) for p in range(5000, 5010)]
+# Per-VM profile. forwards: (host, guest) TCP on 127.0.0.1 only (D9). mgmt: second NIC on the 10.99.0.0/24
+# management LAN, a QEMU UDP socket netdev between the two VMs over loopback (Phase 10, E10-1): connectionless,
+# so either VM can restart without breaking the link, and it never touches a host interface.
+def mgmt_nic(local, remote, mac):
+    return ["-netdev", f"socket,id=mgmt,udp=127.0.0.1:{remote},localaddr=127.0.0.1:{local}",
+            "-device", f"virtio-net-pci,netdev=mgmt,mac={mac}"]
 
-def forwards():
-    return [{"Protocol": "TCP", "HostAddress": "127.0.0.1", "HostPort": h, "GuestPort": g} for h, g in FORWARDS]
+PROFILES = {
+    # Phase 2: Docker + gns3server + containers (Phase 1 was 1536). Forwards: transport, SSH, GNS3 API, consoles
+    "retrolab": {"memory": 3072, "disk_gib": 16,
+                 "forwards": [(5401, 5401), (2222, 22), (3080, 3080)] + [(p, p) for p in range(5000, 5010)],
+                 "mgmt": mgmt_nic(5600, 5601, "52:54:00:99:00:10")},
+    "noc": {"memory": 2048, "disk_gib": 12, "forwards": [(8098, 80), (2223, 22)],  # web on 8098: 8080 is Docker Desktop's on this host
+            "mgmt": mgmt_nic(5601, 5600, "52:54:00:99:00:30")},
+}
+
+def profile(name):
+    return PROFILES.get(name, PROFILES["retrolab"])  # retrolab-rebuild etc. share the NAS profile
+
+def forwards(name):
+    return [{"Protocol": "TCP", "HostAddress": "127.0.0.1", "HostPort": h, "GuestPort": g} for h, g in profile(name)["forwards"]]
 
 def config(iso_name, isolate, name="retrolab", extra=()):
     u = lambda: str(uuid.uuid4()).upper()
@@ -38,11 +53,12 @@ def config(iso_name, isolate, name="retrolab", extra=()):
     return {
         "Backend": "QEMU", "ConfigurationVersion": 4,
         "Information": {"Name": name, "IconCustom": False, "Icon": "debian", "UUID": u(),
-                        "Notes": "Retro ISP NAS (repo retro-net, D1). Forwards on 127.0.0.1 only. Isolate ON outside install windows (D11)."},
+                        "Notes": f"Retro ISP {name} (repo retro-net). Forwards on 127.0.0.1 only. Isolate ON outside install windows (D11)."},
         "System": {"Architecture": "aarch64", "Target": "virt", "CPU": "default", "CPUFlagsAdd": [], "CPUFlagsRemove": [],
-                   "CPUCount": 2, "ForceMulticore": False, "MemorySize": MEMORY_MB, "JITCacheSize": 0},
+                   "CPUCount": 2, "ForceMulticore": False, "MemorySize": profile(name)["memory"], "JITCacheSize": 0},
+        # preseed install: one NIC so d-i picks slirp; --update --clear-boot adds the mgmt NIC
         "QEMU": {"DebugLog": False, "UEFIBoot": True, "RNGDevice": True, "BalloonDevice": False, "TPMDevice": False,
-                 "Hypervisor": True, "TSO": False, "RTCLocalTime": False, "PS2Controller": False, "AdditionalArguments": list(extra)},
+                 "Hypervisor": True, "TSO": False, "RTCLocalTime": False, "PS2Controller": False, "AdditionalArguments": list(extra) or profile(name)["mgmt"]},
         "Input": {"UsbBusSupport": "3.0", "UsbSharing": False, "MaximumUsbShare": 3},
         "Sharing": {"DirectoryShareMode": "None", "DirectoryShareReadOnly": False, "ClipboardSharing": False},
         "Display": [{"Hardware": "virtio-ramfb", "DynamicResolution": True, "UpscalingFilter": "Nearest",
@@ -50,7 +66,7 @@ def config(iso_name, isolate, name="retrolab", extra=()):
         "Drive": drives,
         "Network": [{"Mode": "Emulated", "Hardware": "virtio-net-pci",
                      "MacAddress": "52:54:00:%02X:%02X:%02X" % tuple(random.randrange(256) for _ in range(3)),
-                     "IsolateFromHost": isolate, "PortForward": forwards()}],
+                     "IsolateFromHost": isolate, "PortForward": forwards(name)}],
         "Serial": [{"Mode": "Ptty", "Target": "Auto"}],
         "Sound": [],
     }
@@ -60,18 +76,22 @@ def update(bundle, isolate, dry, clear_boot=False):
     if subprocess.run(["pgrep", "-f", f"QEMULauncher.*{bundle}"], capture_output=True).returncode == 0:
         sys.exit("refusing: VM is running (stop it first)")
     with open(path, "rb") as f: cfg = plistlib.load(f)
-    net = cfg["Network"][0]
-    new = {"MemorySize": MEMORY_MB, "IsolateFromHost": isolate, "PortForward": forwards()}
+    net = cfg["Network"][0]; name = cfg["Information"]["Name"]; pr = profile(name)
+    args = cfg["QEMU"]["AdditionalArguments"]
+    boot = [] if clear_boot else (args[:args.index("-netdev")] if "-netdev" in args else args)
+    new = {"MemorySize": pr["memory"], "IsolateFromHost": isolate, "PortForward": forwards(name),
+           "AdditionalArguments": boot + pr["mgmt"]}
     old = {"MemorySize": cfg["System"]["MemorySize"], "IsolateFromHost": net["IsolateFromHost"],
-           "PortForward": [(x["HostAddress"], x["HostPort"], x["GuestPort"]) for x in net["PortForward"]]}
-    print("old:", old); print("new:", {**new, "PortForward": [("127.0.0.1", h, g) for h, g in FORWARDS]})
+           "PortForward": [(x["HostAddress"], x["HostPort"], x["GuestPort"]) for x in net["PortForward"]],
+           "AdditionalArguments": args}
+    print("old:", old); print("new:", {**new, "PortForward": [("127.0.0.1", h, g) for h, g in pr["forwards"]]})
     assert all(x["HostAddress"] == "127.0.0.1" for x in new["PortForward"])
     if dry: return
     bak = path + ".bak-" + __import__("time").strftime("%Y%m%dT%H%M%S")
     shutil.copy2(path, bak)
-    cfg["System"]["MemorySize"] = MEMORY_MB; net["IsolateFromHost"] = isolate; net["PortForward"] = new["PortForward"]
+    cfg["System"]["MemorySize"] = pr["memory"]; net["IsolateFromHost"] = isolate; net["PortForward"] = new["PortForward"]
+    cfg["QEMU"]["AdditionalArguments"] = new["AdditionalArguments"]
     if clear_boot:
-        cfg["QEMU"]["AdditionalArguments"] = []
         cfg["Drive"] = [d for d in cfg["Drive"] if d["ImageType"] != "CD"]
     with open(path, "wb") as f: plistlib.dump(cfg, f)
     print(f"updated {path}; backup {bak}")
@@ -101,7 +121,7 @@ def main(argv):
     if extra:
         subprocess.run(["bsdtar", "-xf", iso, "-C", data, "--strip-components", "1", "install.a64/vmlinuz"], check=True)
         shutil.copy(opt["preseed-initrd"], os.path.join(data, "initrd.gz"))
-    qcow2(os.path.join(data, "disk.qcow2"))
+    qcow2(os.path.join(data, "disk.qcow2"), size=profile(cfg["Information"]["Name"])["disk_gib"] * 1024**3)
     shutil.copy("/Applications/UTM.app/Contents/Resources/qemu/edk2-arm-vars.fd", os.path.join(data, "efi_vars.fd"))
     if iso_name:
         subprocess.run(["cp", "-c", iso, os.path.join(data, iso_name)], check=True)  # APFS clone: no extra space

@@ -1,0 +1,18 @@
+# NOC install window (VM Isolate OFF): packages only (phase-10-approval item 2). Everything else is offline (role noc).
+# fcgiwrap: nginx runs the Nagios, SmokePing, MRTG-index and gitweb CGIs through it (nginx has no CGI of its own).
+- name: Packages (no recommends; nginx satisfies httpd so apache2 is not pulled in)
+  ansible.builtin.apt:
+    update_cache: true
+    install_recommends: false
+    name: [nginx, fcgiwrap, python3-django, python3-psycopg2, gunicorn, nagios4, mrtg, smokeping, snmp, rsyslog,
+           nfdump, gitweb, git, postgresql-client, freeradius-utils]
+  register: noc_pkgs
+
+- name: Record installed versions (evidence for docs/versions.md)
+  ansible.builtin.shell: dpkg-query -W -f '${Package} ${Version}\n' nginx fcgiwrap python3-django python3-psycopg2 gunicorn nagios4 mrtg smokeping snmp rsyslog nfdump gitweb git postgresql-client freeradius-utils apache2 2>/dev/null || true
+  register: noc_versions
+  changed_when: false
+  check_mode: false
+
+- name: Show versions
+  ansible.builtin.debug: {var: noc_versions.stdout_lines}

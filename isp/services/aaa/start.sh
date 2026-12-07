@@ -11,6 +11,12 @@ client retronas1 {
 	shortname = retronas1
 	nas_type = other
 }
+# Phase 10: the NOC's radtest check (Access-Request only; it never sends accounting)
+client noc {
+	ipaddr = 10.99.0.30
+	secret = $RADIUS_SECRET
+	shortname = noc
+}
 EOC
 cat > $R/mods-available/sql <<EOC
 sql {
