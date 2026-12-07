@@ -1,0 +1,62 @@
+# FreeRADIUS site for ISP1 (Phase 5): SQL users and plans, CHAP-MD5 (period DUN), accounting, Simultaneous-Use.
+server default {
+listen {
+	type = auth
+	ipaddr = *
+	port = 1812
+}
+listen {
+	type = acct
+	ipaddr = *
+	port = 1813
+}
+authorize {
+	# pppd's radius plugin derives NAS-IP-Address from the hostname (127.0.1.1); use the packet source (10.64.255.1)
+	update request {
+		NAS-IP-Address := "%{Packet-Src-IP-Address}"
+	}
+	preprocess
+	chap
+	sql
+	if (notfound) {
+		reject
+	}
+	expiration
+	logintime
+	monthlycounter
+	pap
+}
+authenticate {
+	Auth-Type PAP {
+		pap
+	}
+	Auth-Type CHAP {
+		chap
+	}
+}
+preacct {
+	update request {
+		NAS-IP-Address := "%{Packet-Src-IP-Address}"
+	}
+	preprocess
+	acct_unique
+}
+accounting {
+	sql
+	# nothing to update (e.g. Accounting-On with no open rows) is still a success: FreeRADIUS only replies on ok/updated
+	if (noop) {
+		ok
+	}
+	attr_filter.accounting_response
+}
+session {
+	sql
+}
+post-auth {
+	sql
+	Post-Auth-Type REJECT {
+		sql
+		attr_filter.access_reject
+	}
+}
+}

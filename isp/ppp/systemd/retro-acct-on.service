@@ -1,0 +1,13 @@
+[Unit]
+Description=RADIUS Accounting-On for ISP1 NAS (closes stale sessions)
+After=network-online.target gns3server.service
+Wants=network-online.target
+Before=retro-line1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/retro-acct-on
+TimeoutStartSec=330
+
+[Install]
+WantedBy=multi-user.target

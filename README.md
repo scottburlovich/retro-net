@@ -13,6 +13,7 @@ retrolab VM (Debian 13 arm64): socat hunt group (4 lines) → retro-lease → pp
         │ br-isp1-up
         ▼
 GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IRC .66   (10.65.0.0/24)
+            R1 → SW2 → AAA .12 (FreeRADIUS) · DB .54 (PostgreSQL)              (10.65.1.0/24, no subscriber access)
 ```
 
 ## What's in it
@@ -24,7 +25,8 @@ GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IR
 | Modem handshake sounds rebuilt from the ITU V.34/V.90 texts (local 86Box patch) | done (Phase 3b) |
 | Four-line hunt group, lease-before-pppd, second subscriber, pppd 2.5.5 | done (Phase 4) |
 | One-command rebuild (`labctl`, Ansible, 86Box automation socket, unattended Win98) | done (Phase 8) |
-| RADIUS, NOC/staff apps, phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 5, 10, 7, 9, 11) |
+| RADIUS AAA (FreeRADIUS + PostgreSQL), accounting, plans, `ispctl` | done (Phase 5) |
+| NOC/staff apps, phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 10, 7, 9, 11) |
 
 Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
 [`decisions.md`](docs/decisions.md), [`tests.md`](docs/tests.md) and the phase reports.
@@ -46,6 +48,7 @@ Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md
 infrastructure/host/run-86box.sh ~/RetroLab/machines/win98-dialup-2   # the ONLY way to start 86Box
 ./labctl test isolation ~/RetroLab/machines/win98-dialup-2 tests/evidence/T1N-$(date +%Y%m%d)
 ./labctl test t4                                  # 4-line hunt group tests inside the VM
+ssh -F local/ssh_config retrolab sudo ispctl sessions   # who is online (RADIUS accounting)
 ./labctl --dry-run nas                            # Ansible --check --diff of the NAS config
 ./labctl checkpoint my-checkpoint                 # APFS clones of every VM and machine (all stopped)
 ./labctl restore my-checkpoint                    # live copies move to checkpoints/displaced/, then re-run T1-N

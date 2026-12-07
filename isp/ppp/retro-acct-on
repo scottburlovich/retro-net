@@ -1,0 +1,10 @@
+#!/bin/sh
+# Accounting-On at NAS boot (Phase 5): FreeRADIUS closes radacct rows this NAS left open (crash, reboot).
+# Retries for 5 min: the ISP1 topology (and retro-aaa) starts after gns3server.
+S=$(awk '!/^#/ && NF==2 {print $2; exit}' /etc/ppp/radius/servers)
+for _ in $(seq 60); do
+    echo "Acct-Status-Type = Accounting-On, NAS-Identifier = retronas1, Acct-Delay-Time = 0" \
+        | radclient -q -r 1 -t 5 10.65.1.12:1813 acct "$S" && { logger -t retro-acct-on "Accounting-On acknowledged"; exit 0; }
+    sleep 5
+done
+logger -t retro-acct-on "no answer from 10.65.1.12:1813"; exit 1

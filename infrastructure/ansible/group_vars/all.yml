@@ -17,11 +17,20 @@ service_images:
   - {name: "retro-mail:1", dir: mail, base_arg: BASE, base: alpine}
   - {name: "retro-irc:1", dir: irc, base_arg: BASE, base: alpine}
   - {name: "retro-news:1", dir: news, base_arg: BASE, base: trixie}
-# repo source -> VM destination (same list as infrastructure/vm/deploy-nas.sh)
+  - {name: "retro-aaa:1", dir: aaa, base_arg: BASE, base: trixie}
+  - {name: "retro-db:1", dir: db, base_arg: BASE, base: trixie}
+# repo source -> VM destination
 nas_files:
   - {src: isp/ppp/peers/retro-line, dest: /etc/ppp/peers/retro-line, mode: "0644", notify: restart lines}
   - {src: local/secrets/pap-secrets, dest: /etc/ppp/pap-secrets, mode: "0600"}
-  - {src: local/secrets/chap-secrets, dest: /etc/ppp/chap-secrets, mode: "0600"}
+  - {src: isp/ppp/chap-secrets.radius, dest: /etc/ppp/chap-secrets, mode: "0600"}
+  - {src: isp/ppp/radius/radiusclient.conf, dest: /etc/ppp/radius/radiusclient.conf, mode: "0644"}
+  - {src: isp/ppp/radius/port-id-map, dest: /etc/ppp/radius/port-id-map, mode: "0644"}
+  - {src: local/secrets/radius-servers, dest: /etc/ppp/radius/servers, mode: "0600"}
+  - {src: local/secrets/t4.pass, dest: /etc/retro-isp/t4-client.pass, mode: "0600"}
+  - {src: isp/ppp/retro-acct-on, dest: /usr/local/sbin/retro-acct-on, mode: "0755"}
+  - {src: isp/ppp/ispctl, dest: /usr/local/sbin/ispctl, mode: "0750"}
+  - {src: isp/ppp/systemd/retro-acct-on.service, dest: /etc/systemd/system/retro-acct-on.service, mode: "0644"}
   - {src: isp/ppp/retro-lease, dest: /usr/local/sbin/retro-lease, mode: "0755"}
   - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-up.d/retro-session, mode: "0755"}
   - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-down.d/retro-session, mode: "0755"}

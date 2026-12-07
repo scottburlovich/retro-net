@@ -1,18 +1,20 @@
 #!/bin/sh
 # T4-01..04: exercise the ISP1 hunt group from inside the NAS VM with scripted PPP clients (no Win98 needed).
 # Each client: socat TCP:10.0.2.15:5401 <-> pty, and a client pppd on that pty inside its own network namespace
-# (t4cN), so client routes never touch the NAS. Credentials come from /etc/ppp/chap-secrets (dialtest).
+# (t4cN), so client routes never touch the NAS. Credentials: RADIUS lab users t4c1..6 with the password in
+# /etc/retro-isp/t4-client.pass (Phase 5); without that file, dialtest from /etc/ppp/chap-secrets (Phases 4, 8).
 # Run on the NAS:  sudo sh t4_lines.sh all      (prints PASS/FAIL lines; cleans up after itself)
 set -u
-R=/run/t4; L=/run/retro-isp/lease
+R=/run/t4; L=/run/retro-isp/lease; P=/etc/retro-isp/t4-client.pass
 mkdir -p "$R"
 
-client_up() { # $1 = index, $2 = extra pppd options
+cred() { if [ -r "$P" ]; then echo "user t4c$1 password $(cat "$P")"; else echo "user dialtest"; fi; }
+client_up() { # $1 = index, $2 = extra pppd options (a later "password" overrides)
     i=$1; ip netns add "t4c$i" 2>/dev/null
     socat TCP:10.0.2.15:5401 "PTY,link=$R/c$i,raw,echo=0" & echo $! > "$R/socat$i"
     for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$R/c$i" ] && break; sleep 0.2; done
     # shellcheck disable=SC2086
-    ip netns exec "t4c$i" pppd "$R/c$i" 115200 nodetach noauth user dialtest remotename retronas local \
+    ip netns exec "t4c$i" pppd "$R/c$i" 115200 nodetach noauth $(cred "$i") remotename retronas local \
         noipdefault nodefaultroute noccp nopersist maxfail 1 lcp-max-configure 30 $2 \
         logfile "$R/pppd$i.log" > /dev/null 2>&1 & echo $! > "$R/pppd$i"
 }
@@ -64,6 +66,7 @@ t404() {
 }
 cleanup() { for i in 1 2 3 4 5 6; do client_down $i; done; }
 
+[ "${T4_LIB:-}" = 1 ] && return 0  # sourced by t5_aaa.sh for the client helpers
 case "${1:-}" in
     all) t401; t402; t403; t404; cleanup ;;
     cleanup) cleanup ;;

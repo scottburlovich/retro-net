@@ -8,7 +8,8 @@ user = admin
 password = CHANGE-ME
 allow_remote_console = False
 console_start_port_range = 5000
-console_end_port_range = 5009
+; 10 Docker nodes since Phase 5; only 5000-5009 are forwarded and allowed (nftables). No inline comments: configparser keeps them.
+console_end_port_range = 5019
 ; UDP tunnels always bind 0.0.0.0 (research); nftables drops them on every non-lo interface
 udp_start_port_range = 20000
 udp_end_port_range = 20999

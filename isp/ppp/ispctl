@@ -1,0 +1,79 @@
+#!/bin/sh
+# ispctl — ISP1 subscriber admin (Phase 5): psql in the retro-db GNS3 container via docker exec. Run as root on the NAS.
+#   ispctl users | sessions | usage USER [YYYY-MM]
+#   ispctl add USER PLAN | passwd USER      (password read from stdin, never argv)
+#   ispctl plan USER PLAN | disable USER | enable USER | del USER
+# Plans: hobbyist, unlimited, lab, t60 (isp/gns3/isp1/aaa/plans.sql).
+set -eu
+die() { echo "ispctl: $*" >&2; exit 2; }
+C=$(docker ps -q --filter name='^GNS3\.DB\.' | head -1); [ -n "$C" ] || die "retro-db container not running"
+sql() { docker exec -i "$C" su postgres -s /bin/sh -c "psql -d radius -v ON_ERROR_STOP=1 -q $*"; }
+user() { echo "$1" | grep -Eqx '[a-z0-9._-]{1,32}' || die "bad user name: $1"; }
+plan() { case "$1" in hobbyist|unlimited|lab|t60) ;; *) die "unknown plan: $1";; esac; }
+readpw() {
+    if [ -t 0 ]; then stty -echo; printf 'password: ' >&2; read -r pw; stty echo; echo >&2; else read -r pw; fi
+    echo "$pw" | grep -Eqx '[A-Za-z0-9!#%+,./:=?@^_~-]{4,64}' || die "password: 4-64 of A-Z a-z 0-9 !#%+,./:=?@^_~-"
+}
+cmd=${1:-}; [ $# -gt 0 ] && shift
+case "$cmd" in
+users) sql <<'Q'
+SELECT u.username AS user, g.groupname AS plan,
+       CASE WHEN EXISTS (SELECT 1 FROM radcheck d WHERE d.username = u.username AND d.attribute = 'Auth-Type'
+                         AND d.value = 'Reject') THEN 'disabled' ELSE 'active' END AS state
+FROM (SELECT DISTINCT username FROM radcheck) u LEFT JOIN radusergroup g USING (username) ORDER BY 1;
+Q
+;;
+sessions) sql <<'Q'
+SELECT username AS user, framedipaddress AS ip, acctstarttime::timestamp(0) AS started,
+       date_trunc('second', now() - acctstarttime) AS online, acctinputoctets AS octets_in,
+       acctoutputoctets AS octets_out, acctsessionid AS session
+FROM radacct WHERE acctstoptime IS NULL ORDER BY acctstarttime;
+Q
+;;
+usage) [ $# -ge 1 ] || die "usage USER [YYYY-MM]"; user "$1"; m=${2:-$(date +%Y-%m)}
+    echo "$m" | grep -Eqx '[0-9]{4}-[0-9]{2}' || die "month: YYYY-MM"
+    sql <<Q
+SELECT username AS user, '$m' AS month, count(*) AS calls,
+       make_interval(secs => coalesce(sum(acctsessiontime), 0))::text AS online,
+       coalesce(sum(acctinputoctets), 0) AS octets_in, coalesce(sum(acctoutputoctets), 0) AS octets_out
+FROM radacct WHERE username = '$1' AND date_trunc('month', acctstarttime) = '$m-01'::date GROUP BY username;
+Q
+;;
+add) [ $# -eq 2 ] || die "add USER PLAN"; user "$1"; plan "$2"; readpw
+    sql <<Q
+BEGIN;
+DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM radcheck WHERE username = '$1') THEN RAISE EXCEPTION 'user exists'; END IF; END \$\$;
+INSERT INTO radcheck (username, attribute, op, value) VALUES ('$1', 'Cleartext-Password', ':=', '$pw');
+INSERT INTO radusergroup (username, groupname, priority) VALUES ('$1', '$2', 1);
+COMMIT;
+Q
+    echo "added $1 ($2)";;
+passwd) [ $# -eq 1 ] || die "passwd USER"; user "$1"; readpw
+    n=$(sql -At <<Q
+UPDATE radcheck SET value = '$pw' WHERE username = '$1' AND attribute = 'Cleartext-Password' RETURNING 1;
+Q
+); [ -n "$n" ] || die "no such user: $1"; echo "password changed for $1";;
+plan) [ $# -eq 2 ] || die "plan USER PLAN"; user "$1"; plan "$2"
+    sql <<Q
+UPDATE radusergroup SET groupname = '$2' WHERE username = '$1';
+Q
+    echo "$1 -> $2";;
+disable) [ $# -eq 1 ] || die "disable USER"; user "$1"
+    sql <<Q
+INSERT INTO radcheck (username, attribute, op, value) SELECT '$1', 'Auth-Type', ':=', 'Reject'
+WHERE NOT EXISTS (SELECT 1 FROM radcheck WHERE username = '$1' AND attribute = 'Auth-Type');
+Q
+    echo "disabled $1 (calls in progress continue until they end)";;
+enable) [ $# -eq 1 ] || die "enable USER"; user "$1"
+    sql <<Q
+DELETE FROM radcheck WHERE username = '$1' AND attribute = 'Auth-Type' AND value = 'Reject';
+Q
+    echo "enabled $1";;
+del) [ $# -eq 1 ] || die "del USER"; user "$1"
+    sql <<Q
+BEGIN; DELETE FROM radcheck WHERE username = '$1'; DELETE FROM radreply WHERE username = '$1';
+DELETE FROM radusergroup WHERE username = '$1'; COMMIT;
+Q
+    echo "deleted $1 (accounting history kept)";;
+*) sed -n '2,6p' "$0"; exit 2;;
+esac

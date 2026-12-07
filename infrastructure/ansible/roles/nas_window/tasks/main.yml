@@ -17,7 +17,7 @@
     update_cache: true
     install_recommends: false
     name: [ppp, socat, busybox-static, nftables, tcpdump, python3, docker.io, docker-cli, pipx, git,
-           build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config]
+           build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config, freeradius-utils]
 
 - name: pppd source tarball (checked on the host before it is copied in)
   ansible.builtin.copy:
@@ -38,6 +38,15 @@
     ./configure --prefix=/usr/local --sysconfdir=/etc --localstatedir=/var --runstatedir=/run
     make -j2 && make install
   args: {creates: /usr/local/sbin/pppd}
+
+- name: RADIUS client dictionary for radius.so, from the same checked tarball (Phase 5)
+  ansible.builtin.shell: |
+    set -e
+    install -d -m 0755 /etc/ppp/radius
+    tar -xzf /usr/local/src/ppp-{{ ppp_version }}.tar.gz -C /etc/ppp/radius --strip-components=5 \
+      ppp-{{ ppp_version }}/pppd/plugins/radius/etc/dictionary ppp-{{ ppp_version }}/pppd/plugins/radius/etc/dictionary.microsoft
+    sed -i 's#^INCLUDE /etc/radiusclient/#INCLUDE /etc/ppp/radius/#' /etc/ppp/radius/dictionary
+  args: {creates: /etc/ppp/radius/dictionary.microsoft}
 
 - name: Divert Debian's pppd to the local build
   ansible.builtin.shell: |

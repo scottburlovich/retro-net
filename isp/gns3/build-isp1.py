@@ -2,6 +2,7 @@
 """Build (or delete) the ISP1 GNS3 project through the GNS3 2.2 API on 127.0.0.1:3080 (brief §2.1).
 
   [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66 (10.65.0.0/24)
+                               R1 eth2 -- [SW2] -- AAA .12 (FreeRADIUS), DB .54 (PostgreSQL)   (backend 10.65.1.0/24, Phase 5)
 
 Usage: build-isp1.py [--dry-run] up | down      (run from the repo root; auth from local/secrets/gns3.env)
 Images are pinned by digest (docs/versions.md). Node configs come from isp/gns3/isp1/.
@@ -24,12 +25,22 @@ H = C + "www/html/"
 NODES = {
     "Cloud-NAS": {"node_type": "cloud", "properties": {"ports_mapping": [
         {"interface": "br-isp1-up", "name": "br-isp1-up", "port_number": 0, "type": "ethernet"}]}},
-    "R1": docker(FRR, 2, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
+    "R1": docker(FRR, 3, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
                                          "etc/frr/vtysh.conf": C + "r1/vtysh.conf"}),
     # GNS3 2.2's ethernet_switch needs Dynamips; SW1 is a Linux bridge in a Docker node (FRR image has iproute2)
     "SW1": {"node_type": "docker", "properties": {"image": FRR, "adapters": 8, "console_type": "none",
             "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3 4 5 6 7; do ip link set eth$i master br0; "
                              "ip link set eth$i up; done; ip link set br0 up; exec sleep infinity'"}},
+    "SW2": {"node_type": "docker", "properties": {"image": FRR, "adapters": 4, "console_type": "none",
+            "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3; do ip link set eth$i master br0; "
+                             "ip link set eth$i up; done; ip link set br0 up; exec sleep infinity'"}},
+    "AAA": docker("retro-aaa:1", 1, ["/etc/retro"], {
+        "etc/retro/radius.env": "local/secrets/radius.env", "etc/retro/users.sql": "local/secrets/radius-users.sql",
+        "etc/retro/site-default": C + "aaa/site-default", "etc/retro/plans.sql": C + "aaa/plans.sql",
+        "etc/network/interfaces": C + "aaa/interfaces"}),
+    "DB": docker("retro-db:1", 1, ["/etc/retro", "/var/lib/postgresql"], {
+        "etc/retro/radius.env": "local/secrets/radius.env", "etc/retro/pg_hba.conf": C + "db/pg_hba.conf",
+        "etc/network/interfaces": C + "db/interfaces"}),
     "DNS": docker(DNS, 1, ["/etc/unbound"], {"etc/unbound/unbound.conf": C + "dns/unbound.conf",
                                              "etc/network/interfaces": C + "dns/interfaces"}),
     "WWW": docker("retro-www:1", 1, ["/etc/nginx/conf.d", "/usr/share/nginx/html", "/home", "/etc/retro"], {
@@ -49,9 +60,11 @@ NODES = {
 # (node, adapter, port) pairs
 LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
          (("SW1", 1, 0), ("DNS", 0, 0)), (("SW1", 2, 0), ("WWW", 0, 0)), (("SW1", 3, 0), ("MAIL", 0, 0)),
-         (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0))]
+         (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0)),
+         (("R1", 2, 0), ("SW2", 0, 0)), (("SW2", 1, 0), ("AAA", 0, 0)), (("SW2", 2, 0), ("DB", 0, 0))]
 POS = {"Cloud-NAS": (-300, 0), "R1": (-100, 0), "SW1": (100, 0), "DNS": (300, -160), "WWW": (300, -60),
-       "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240)}
+       "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240),
+       "SW2": (-100, 200), "AAA": (-200, 340), "DB": (0, 340)}
 
 def auth():
     env = dict(l.strip().split("=", 1) for l in open("local/secrets/gns3.env") if "=" in l)

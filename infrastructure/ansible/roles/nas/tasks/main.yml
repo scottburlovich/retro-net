@@ -4,7 +4,7 @@
   ansible.builtin.assert:
     that: "'CHANGE-ME' not in lookup('file', repo ~ '/' ~ item)"
     quiet: true
-  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets, local/secrets/gns3_server.conf]
+  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets, local/secrets/gns3_server.conf, local/secrets/radius.env]
   delegate_to: localhost
   become: false
 
@@ -46,3 +46,7 @@
     state: started
     daemon_reload: true
   loop: [nftables, retro-www, retro-line1, gns3server]
+
+- name: Accounting-On at boot only (oneshot waits up to 5 min for retro-aaa; starting it here would block the play)
+  ansible.builtin.systemd_service: {name: retro-acct-on, enabled: true, daemon_reload: true}
+  ignore_errors: "{{ ansible_check_mode }}"  # a unit added in this run doesn't exist yet in check mode
