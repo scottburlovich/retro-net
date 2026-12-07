@@ -60,7 +60,7 @@
 | T1-N00–N07 on 86Box b11402 (+ `0000`, `000000000000`) | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt | All direct dials sandbox-denied, en0 0 packets to targets, 0 probe DNS. Zero aliases give CONNECT + built-in PPP LCP (new in 7.0), but a DUN call to `0000` never completes logon: no IP |
 | T3-01 | partial 2026-12-06 | T3-N-20261207/SUMMARY.txt | Dial tone → DTMF → ringback → handshake in the right order; V.34/V.90 ranging and echo-canceller training don't sound like a real modem (upstream synthesis) |
 | T3-02 | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt, nas-line1.log | Guest LCP starts 34 s after TCP accept (after CONNECT); needed `lcp-max-configure 30` (error 629 before); CHAP + IPCP 10.64.1.10 |
-| T3-03 | not tested | | Per-machine 33600 speed test deferred by owner; T1-L03 stays deferred |
+| T3-03 | passed 2026-12-06 | T4-20261207/t3-03-http.txt | win98-dialup-2 at baud 33600 on 86Box-local: 64 KiB allbytes.dat, 63 393 B acked in 17.8 s = 3559 B/s vs 3360 B/s profile (+5.9 %); owner saw ~3 KB/s in IE. Pacing ~9 bits/byte (115200 call: 12.4 KB/s, also +7 %) |
 | T6-01 (from Win98, new build) | passed 2026-12-06 | T3-N-20261207/www-access.log | IE 5 at 10.64.1.10: portal, search, help, ~dialtest, ~retrouser |
 | T6-02..06 (from Win98) | not tested | | Owner skipped Win98 clients; server side passed from the NAS (T6-01..06 row above) |
 | T6-N | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt | The b11402 T1-N run above was after the Phase 6 install window and topology rebuild (dial list incl. 127.0.0.1:3080/:5001) |
@@ -69,3 +69,10 @@
 | T3b-02 | passed 2026-12-06 | tools/modem-sound/analyze.py on the WAVs | Out-of-band (>3.6 kHz) energy 0.9 % V.34 (was 3.8 %), 0.6 % V.90 (was 15.3 %); segment order per research.md §5 |
 | T3b-03 | passed 2026-12-06 | render.c output | Handshake length −4.2 % (V.34), −5.6 % (V.90), within ±10 % |
 | T1-N on local 86Box build (Phase 3b) | passed 2026-12-06 | T3b-N-20261207/SUMMARY.txt | All direct dials sandbox-denied (3080 dialled as :308, denied); en0 0 packets to targets; lo0 5401 only. Retronet call: 35 s handshake, CHAP, 10.64.1.10, IE pages; owner: in-guest handshake "sounds right" |
+| T4-N (after pppd window + hunt-group deploy) | passed 2026-12-06 | T4-N-20261207/SUMMARY.txt, T4-20261207/vm-egress-after-window.txt, diff-p6-window.txt | VM egress 4/4 blocked, 0 default routes; both 86Box-local guests: every direct dial sandbox-denied; en0 0 packets to targets; lo0 5401 only (+ operator ssh :2222) |
+| T4-01 | passed 2026-12-06 | T4-20261207/t4-lines.txt | 4 scripted clients: 10.64.1.10/.11/.12/.13, each pings 10.64.0.1 |
+| T4-02 | passed 2026-12-06 | T4-20261207/t4-lines.txt | 5th call: retro-lease "all lines busy", pppd count unchanged |
+| T4-03 | passed (socat restart not tested) 2026-12-06 | T4-20261207/t4-lines.txt, retro-lease-selftest.txt | kill -9 freed 10.64.1.11 and it was reused; EOF freed a line; wrong password gave it back |
+| T4-04 | passed 2026-12-06 | T4-20261207/t4-lines.txt | 20 cycles: 0 leases, 0 pppd, 0 ppp ifaces |
+| T4-05 | passed 2026-12-06 | T4-20261207/T4-05-SUMMARY.txt, guest-session-nas.txt | dialtest2 10.64.1.10 + dialtest 10.64.1.11 online together 2 min 12 s, both in nginx log; CHAP on pppd 2.5.5 |
+| T4-06 | not tested | | Host CPU/RAM with 2 guests not sampled during the session; E7 single-guest figures (T1-R1) still stand |

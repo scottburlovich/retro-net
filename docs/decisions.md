@@ -78,6 +78,7 @@ ipparam isp1-line1
 - Recommendation: accept for Phase 1. The only peer able to reach pppd is our own Win98 guest, through a loopback-only forward from a sandboxed process.
 - Revisit before Phase 4 (more guests) by building 2.5.5 from source in the VM, or by a Debian security update if one lands.
 - Alternative: build 2.5.5 now (adds an approval-gated build step to Phase 1).
+- **Revisited (Phase 4, 2026-12-06): pppd 2.5.5 from source.** Debian had no ppp update. Upstream `ppp-2.5.5.tar.gz` from download.samba.org, SHA-256 `0ebbcfef…79aa5`, good signature by Paul Mackerras (primary DE8E01561D8276A4DBFAEFCC040F1D49EC9DBB8C). Built in the VM into `/usr/local` (`--sysconfdir=/etc`); Debian's `/usr/sbin/pppd` diverted to `/usr/sbin/pppd.debian`, symlink to the local build. Both CVEs above are fixed (≥2.5.4). Build-only `libssl-dev pkg-config` purged. Evidence `T4-20261207/ppp-2.5.5-install.log`. Inverse: `rm /usr/sbin/pppd && dpkg-divert --local --rename --remove /usr/sbin/pppd`, then delete the `/usr/local` files listed in the install log.
 
 ## D11 — VM install window · Accepted (G0, 2026-12-04)
 - During OS install and `apt`, the VM NIC has Isolate **off** (slirp NAT egress).

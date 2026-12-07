@@ -1,4 +1,4 @@
-# Phase 4 approval list: more subscribers (draft, 2026-12-06)
+# Phase 4 approval list: more subscribers (approved and executed, 2026-12-06; see phase-4-report.md)
 
 Starting point: checkpoint `p3b-final`. Goal (plan Track S): several subscribers on the same number at once, each with its own address. No leaked leases after crashes or auth failures. pppd moves off 2.5.2 (D10 says to revisit before more guests). Nothing runs until approved; every step has an inverse.
 

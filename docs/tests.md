@@ -59,5 +59,8 @@ T1-N on every new 86Box build, with `ATDT0000` and `ATDT000000000000` added — 
 ## Phase 6 — ISP services (see `phase-6-approval.md`)
 T6-01 IE portal/search/~dialtest · T6-02 FTP put into public_html, served by nginx · T6-03 mail dialtest→retrouser, POP3 fetch · T6-04 no relay (RCPT example.com rejected, nothing queued) · T6-05 NNTP list/post/read `retronet.test` · T6-06 IRC `#retronet` between two clients · T6-07 service containers have no egress · T6-N isolation re-run after install and topology rebuild · T6-R regression (CHAP call, NAS page, T2-01/02).
 
+## Phase 4 — more subscribers (see `phase-4-approval.md`)
+T4-N isolation after the pppd install window and the hunt-group deploy · T4-01 4 scripted clients at once, unique 10.64.1.10–13, each pings 10.64.0.1 · T4-02 5th call: `retro-lease` logs "all lines busy", no 5th pppd · T4-03 `kill -9`, client EOF and wrong password each free the lease; freed address reused · T4-04 20 cycles leave no locks, pppd or `ppp*` · T4-05 two Win98 guests online together, distinct addresses in the nginx log · T4-06 E7 host cost with 2 guests. Runner: `tests/t4_lines.sh all` (in the VM, sudo).
+
 ## Later phases
-Defined at each preceding gate (see `plan.md`): T4 concurrency + lease-release experiments (kill -9, auth fail, EOF, socat crash), T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.
+Defined at each preceding gate (see `plan.md`): T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.
