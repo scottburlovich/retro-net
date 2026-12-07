@@ -142,3 +142,25 @@ Not re-verified in depth (not on the core path). Brief §5.4 stands: Heddle term
 | E7 | Host CPU/RAM/energy for 1…N 86Box Win98 instances. |
 | E8 | One IOS image on dynamips ≥0.2.26 (arm64 JIT, self-built) with Idle-PC: boot time, idle CPU, RSS, forwarding vs FRR. |
 | E9 | 86Box v6.0 differencing VHDs on macOS vs APFS clone of a dynamic VHD. |
+
+## 5. Modem handshake reference timeline (Phase 3b)
+Sources: ITU-T V.34 (02/98) and V.90 (09/98) PDFs from itu.int, kept in `~/RetroLab/downloads/itu/` (not committed):
+- V.34 SHA-256 `d1291c87feaf60341e5b89b37638400ef2bedece3b7fba278669582548ada0d3`.
+- V.90 SHA-256 `adb2c213d2e28750d8dd3411c5ac82ddabbf26d4554e31d2aa0d61837c7cd4a7`.
+- V.8 was not fetched (the download was rejected); V.34 §10.1.1 defers to it, and the existing V.8 imitation is unchanged.
+
+| Phase | Signal | Spec | Implemented as (`tools/modem-sound/modem_sound.patch`) |
+|---|---|---|---|
+| 2 | INFO0/INFO1 | V.34 §10.1.2.3.1: binary DPSK 600 bit/s; answer 2400 Hz −1 dB + 1800 Hz guard −7 dB, call 1200 Hz; both ends at once | `SEG_DPSK`, fill + frame sync 01110010 + pseudo-random bits, RRC 0.25 |
+| 2 | Tones A/B, ranging | V.34 §10.1.2.1-2, §11.2.1: A 2400 Hz + 1800 Hz guard; A reversal, B reverses 40 ms after hearing it, A again 40 ms later; 10 ms tails | `SEG_REV`, synthetic RTD 24 ms |
+| 2 | L1/L2 | V.34 §10.1.2.4 + Table 17: 150-3750 Hz every 150 Hz, without 900/1200/1800/2400 Hz, fixed 0/180° phases; L1 160 ms +6 dB, L2 ≤ 550 ms; answer side probes first | `SEG_PROBE` |
+| 2 | Roles in V.90 | V.90 §9.2, Figure 4: analogue modem takes the A role, digital modem the B role | `hs_plan_v34_v90(v90=1)` |
+| 3 | S, S̄, PP, TRN, J | V.34 §10.1.3.6-8, §11.3, Figure 19: answer side first (70 ms silence, S 128T, S̄ 16T, PP 288T, TRN ≥ 512T, J), then call side | `SEG_QAM` patterns, 3429 Bd/1959 Hz (V.34), 3200 Bd/1829 Hz (V.90 analogue) |
+| 3 | Sd, S̄d, TRN1d, Jd, DIL | V.90 §8.4, §9.3, Figure 5: Sd = 64 × {+W,+0,+W,−W,−0,−W} (384T), S̄d 48T, TRN1d ≥ 2040T, Jd, Jd′, DIL while the analogue modem sends S, S̄, SCR; unshaped PCM at 8000/s | `SEG_PCM` patterns |
+| 4 | TRN, MP/CP, E, B1 | V.34 §11.4; V.90 §9.4 | 16-point QAM / PCM data, both ends |
+| all | line | 300-3400 Hz telephone channel | biquad band-pass after the line noise |
+
+Simplifications:
+- INFO payload bits and DIL contents are pseudo-random, not real capability data.
+- J, Jd and SCR use scrambled-looking points.
+- Phase 4 lengths are approximate.
