@@ -46,34 +46,43 @@ def main():
                          stdout=open(f"{ev}/sandbox-deny.log", "w"), stderr=subprocess.STDOUT)]
     time.sleep(2)
     t0 = time.strftime("%F %T")
-    launch = subprocess.Popen(["bash", f"{REPO}/infrastructure/host/run-86box.sh", "--automation", "--hold",
-                               "--copied", clone], stdout=open(f"{ev}/launch.log", "w"), stderr=subprocess.STDOUT)
-    a = auto86.wait_socket(os.path.join(LAB, "run", name + ".sock"), 60)
-    a.s.settimeout(1800)
-    a.cmd("ff on")
-    a.cmd("step 100000")                      # boot to the Win98 desktop
-    a.cmd(f"screenshot {ev}/desktop.png")
-    a.cmd(f"cd load 0 {REPO}/tests/guest")
-    a.cmd("step 5000")
-    a.cmd("ff off")                           # dials run in real time (modem handshake, TCP attempts)
-    a.press("win", "r"); a.cmd("step 1500")
-    a.type("D:\\T1N.BAT D:\n")
-    r = a.wait_serial(1, "T1N-DONE", 900000)
-    a.cmd(f"screenshot {ev}/after.png")
-    done = bool(r.get("matched"))
-    a.press("win", "r"); a.cmd("step 1500")
-    a.type("RUNDLL32 USER.EXE,ExitWindows\n")
-    trace = bytes.fromhex(a.cmd("serial read 1 0")["data"]).decode("ascii", "replace")
-    open(f"{ev}/guest-com1.txt", "w").write(trace)
-    try:                                      # Win98 powers the machine off itself; then the socket closes
-        a.cmd("step 30000"); a.cmd("quit")
-    except (ValueError, OSError):
-        pass
-    launch.wait(60)
-    time.sleep(2)
-    for p in caps:
-        p.terminate()
-    time.sleep(1)
+    launch = None
+    try:
+        launch = subprocess.Popen(["bash", f"{REPO}/infrastructure/host/run-86box.sh", "--automation", "--hold",
+                                   "--copied", clone], stdout=open(f"{ev}/launch.log", "w"), stderr=subprocess.STDOUT)
+        a = auto86.wait_socket(os.path.join(LAB, "run", name + ".sock"), 60)
+        a.s.settimeout(1800)
+        a.cmd("ff on")
+        a.cmd("step 100000")                      # boot to the Win98 desktop
+        a.cmd(f"screenshot {ev}/desktop.png")
+        a.cmd(f"cd load 0 {REPO}/tests/guest")
+        a.cmd("step 5000")
+        a.cmd("ff off")                           # dials run in real time (modem handshake, TCP attempts)
+        a.press("win", "r"); a.cmd("step 1500")
+        a.type("D:\\T1N.BAT D:\n")
+        if not a.wait_serial(1, "DIAL", 120000).get("matched"):   # T1N.BAT never started (e.g. a logon dialog ate the keys)
+            a.cmd(f"screenshot {ev}/not-started.png")
+            raise SystemExit("T1N.BAT did not start within 2 min; see not-started.png")
+        r = a.wait_serial(1, "T1N-DONE", 900000)
+        a.cmd(f"screenshot {ev}/after.png")
+        done = bool(r.get("matched"))
+        a.press("win", "r"); a.cmd("step 1500")
+        a.type("RUNDLL32 USER.EXE,ExitWindows\n")
+        trace = bytes.fromhex(a.cmd("serial read 1 0")["data"]).decode("ascii", "replace")
+        open(f"{ev}/guest-com1.txt", "w").write(trace)
+        try:                                      # Win98 powers the machine off itself; then the socket closes
+            a.cmd("step 30000"); a.cmd("quit")
+        except (ValueError, OSError):
+            pass
+        launch.wait(60)
+        time.sleep(2)
+    finally:                                   # never leave 86Box or a capture running
+        if launch and launch.poll() is None:
+            launch.kill(); launch.wait(10)
+        time.sleep(2)
+        for p in caps:
+            p.terminate()
+        time.sleep(1)
 
     deny = open(f"{ev}/sandbox-deny.log").read()
     got = set(re.findall(r"network-outbound remote:\*:(\d+)", deny)) | (

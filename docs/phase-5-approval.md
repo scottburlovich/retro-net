@@ -43,7 +43,7 @@ Starting point: `p8-final`, or `p4-final` if Phase 8 hasn't run (then the steps 
    - empty `chap-secrets`;
    - nftables backend-drop rule;
    - Accounting-On unit.
-   - Inverse: `deploy-nas.sh rollback <ts>` or Ansible's backups.
+   - Inverse: Ansible's backups (`backup: yes`, a timestamped copy next to each file).
 4. **Seed users**: `dialtest` (unlimited) and `dialtest2` (hobbyist). Passwords come from `local/secrets`. They're stored as `Cleartext-Password`, because CHAP-MD5 needs it, synthetic only. Inverse: drop the rows.
 
 ## Tests

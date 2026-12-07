@@ -29,7 +29,7 @@
 - name: pppd tarball SHA-256
   ansible.builtin.stat: {path: "/usr/local/src/ppp-{{ ppp_version }}.tar.gz", checksum_algorithm: sha256}
   register: ppp_stat
-  failed_when: ppp_stat.stat.checksum != ppp_sha256
+  failed_when: not ansible_check_mode and ppp_stat.stat.checksum | default("") != ppp_sha256  # check mode copies nothing
 
 - name: Build and install pppd into /usr/local (D10)
   ansible.builtin.shell: |
@@ -83,7 +83,7 @@
 - name: Service images
   ansible.builtin.shell: >
     docker image inspect {{ item.name }} >/dev/null 2>&1 ||
-    docker build -t {{ item.name }} --build-arg {{ item.base_arg }}={{ images[item.base] }} /usr/local/src/retro-services/{{ item.dir }}
+    docker build --network host -t {{ item.name }} --build-arg {{ item.base_arg }}={{ images[item.base] }} /usr/local/src/retro-services/{{ item.dir }}
   loop: "{{ service_images }}"
   loop_control: {label: "{{ item.name }}"}
   register: build

@@ -1,0 +1,21 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Telephony\Locations]
+"NextID"=dword:00000003
+"DisableCallWaiting"=hex:03,00,00,00
+"DisableCallWaiting0"="*70,"
+"DisableCallWaiting1"="70#,"
+"DisableCallWaiting2"="1170,"
+"NumEntries"=dword:00000001
+"CurrentID"=dword:00000002
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Telephony\Locations\Location0]
+"Name"="New Location"
+"AreaCode"="555"
+"Country"=dword:00000001
+"OutsideAccess"=""
+"LongDistanceAccess"=""
+"ID"=dword:00000002
+"NoPrefAC"=hex:
+"DisableCallWaiting"=""
+"Flags"=dword:00000001

@@ -3,7 +3,9 @@
 Usage: win98-dun.py [--dry-run] [--copied] <machine-dir> <evidence-dir>
   Password from local/secrets/ppp.env (PPP_PASS; never printed). Opens RnaDial for "RetroNet", types the
   password, ticks "Save password" (Alt+S), connects, waits, screenshots, hangs up by shutting Windows down.
-  Check the NAS log for CHAP success and the pool address (labctl / ssh retrolab journalctl)."""
+  Check the NAS log for CHAP success and the pool address (labctl / ssh retrolab journalctl).
+  Expects a win98-build.py machine (first logon done, TAPI location from TAPI.REG). Run once per machine:
+  Alt+S toggles, so a second run would untick "Save password"; a machine with a saved password just dials."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "auto86"))
 import guest
@@ -21,8 +23,8 @@ def main():
     g = guest.Guest.launch(m, ev, copied="--copied" in sys.argv)
     try:
         g.boot(90000)
-        g.a.type("\n"); g.a.cmd("step 15000"); g.shot("logon")   # first logon, empty password: creates the PWL "Save password" needs
         g.a.cmd("ff off")  # dial in real time: the modem and pppd run on wall-clock timers
+        g.a.press("esc"); g.a.cmd("step 1500")  # Welcome to Windows 98 (focus is on it after logon)
         g.run("RUNDLL32 RNAUI.DLL,RnaDial RetroNet"); g.a.cmd("step 3000"); g.shot("dial-dialog")
         g.a.type(pw); g.a.press("alt", "s"); g.a.cmd("step 500"); g.shot("dial-filled")
         g.a.type("\n")

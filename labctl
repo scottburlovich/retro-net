@@ -9,7 +9,7 @@
   labctl topology up|down                         GNS3 ISP1 project (isp/gns3/build-isp1.py)
   labctl subscriber add NAME --from DIR [--baud N]  APFS-clone a machine, own phonebook, baud
   labctl checkpoint NAME | restore NAME            D8: all machines stopped; restore moves live copies aside
-  labctl test vm-egress|t4|isolation MACHINE       isolation and line tests
+  labctl test vm-egress|t4 [--host H]|isolation MACHINE  isolation and line tests
 """
 import os, plistlib, shutil, subprocess, sys, time
 
@@ -239,8 +239,9 @@ def main():
     elif c == "test" and rest[:1] == ["vm-egress"]:
         test_vm_egress(name)
     elif c == "test" and rest[:1] == ["t4"]:
-        run(f"scp -F local/ssh_config -q tests/t4_lines.sh retrolab:/tmp/t4_lines.sh && "
-            f"ssh -F local/ssh_config -o BatchMode=yes retrolab 'sudo sh /tmp/t4_lines.sh all'", cwd=REPO)
+        h = opt("--host", "retrolab")
+        run(f"scp -F local/ssh_config -q tests/t4_lines.sh {h}:/tmp/t4_lines.sh && "
+            f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t4_lines.sh all'", cwd=REPO)
     elif c == "test" and rest[:1] == ["isolation"] and len(rest) == 3:
         run(["python3", f"{REPO}/tests/t1n_auto.py", rest[1], rest[2]], env={**os.environ, "RETRO_86BOX": AUTO86})
     else:

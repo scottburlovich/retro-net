@@ -8,6 +8,12 @@
   delegate_to: localhost
   become: false
 
+- name: Parent directories of NAS files (fresh VM; no mode, so existing ones like /etc/ppp/peers keep theirs)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop: "{{ nas_files | map(attribute='dest') | map('dirname') | unique | list }}"
+
 - name: NAS files
   ansible.builtin.copy:
     src: "{{ repo }}/{{ item.src }}"

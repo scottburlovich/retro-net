@@ -66,7 +66,7 @@ In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, 
 | `labctl` | lab CLI (Phase 8) |
 | `infrastructure/host/` | 86Box launcher + sandbox profile, UTM bundle builder, preseeded installer |
 | `infrastructure/ansible/` | NAS install-window and offline configuration roles |
-| `infrastructure/vm/deploy-nas.sh` | previous deploy script (kept until Ansible parity is proven) |
+| (retired) `deploy-nas.sh` | replaced by Ansible after T8-03 parity; old `rollback <ts>` inverses: `git show 08190bb:infrastructure/vm/deploy-nas.sh` |
 | `isp/` | NAS (ppp, nftables, hunt group), GNS3 topology builder, service container builds |
 | `machines/templates/` | 86Box config, phonebook, Win98 `MSBATCH.INF` templates |
 | `tools/auto86/` | client for the 86Box automation socket |
