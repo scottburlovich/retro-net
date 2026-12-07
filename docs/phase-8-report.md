@@ -4,7 +4,7 @@ Ran under `phase-8-approval.md` (owner: "All phases including 11's additional id
 
 | Test | Result |
 |---|---|
-| T8-N / T8-06 automated T1-N | **passed** on win98-gold, win98-e2e, win98-sub3 and after the restore: same deny set as the manual T4-N, en0 0 packets |
+| T8-N / T8-06 automated T1-N | **corrected 2026-12-07**: the first runs dialled without the 20 s dwell (no CHOICE.COM in Win98 SE; found by the owner). Re-run paced to wall clock with a duration guard: see `tests/evidence/INDEX.md` T1N-paced rows |
 | T8-01 `--dry-run` | passed: `nas` changed=0, nothing on the VM or host changed; `window-setup` lists actions until the first network task (window closed) |
 | T8-02 from-scratch VM | passed: retrolab-rebuild passes E4/T1-N07, T2-01/02, T4-01..04, T6-01..07 |
 | T8-03 parity | passed: only noise against the hand-built VM (see `T8-03-20261207/SUMMARY.txt`) |
@@ -21,6 +21,7 @@ Ran under `phase-8-approval.md` (owner: "All phases including 11's additional id
 - `tools/win98-dun.py`: saves the PPP password and dials (`--saved` to just dial). `guest.hold()` keeps a guest online in wall-clock time.
 
 ## Findings
+- **Automated T1-N had no dial dwell.** `DIAL.BAT` waited with CHOICE, which Win98 SE doesn't install, and an unpaced batch runs 2.6× real time. Waits are now PING, the batch is paced to wall clock, and `t1n_auto.py` fails a batch shorter than 264 s. Also: COMMAND.COM applies `<`/`>` even inside `REM`.
 - **UTM bookmarks follow a moved bundle.** `labctl restore` now keeps each `.utm` directory in place and swaps its contents (old ones to `displaced/`). Otherwise UTM would quietly boot the displaced copy.
 - **A held 86Box `step` can outrun real time** even with ff off. A "45 s" online wait lasted 3 s at the NAS. Wall-clock waits use `guest.hold()`.
 - **The VM journal is in local time (UTC−5).** `journalctl --since` takes relative times (`-15min`) in the test scripts.

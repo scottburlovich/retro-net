@@ -63,7 +63,17 @@ def main():
         if not a.wait_serial(1, "DIAL", 120000).get("matched"):   # T1N.BAT never started (e.g. a logon dialog ate the keys)
             a.cmd(f"screenshot {ev}/not-started.png")
             raise SystemExit("T1N.BAT did not start within 2 min; see not-started.png")
-        r = a.wait_serial(1, "T1N-DONE", 900000)
+        t_dial = time.time()
+        a.cmd("step 10000"); a.cmd(f"screenshot {ev}/first-dial.png")   # guest mid-dial: a batch error shows here
+        # pace emulation to wall clock: an unthrottled wait runs ~2.6x real time, so the guest's 20 s dwell after
+        # ATDT would last ~8 s on the host, where the TCP attempts and the sandbox live
+        done_seen = False
+        while time.time() - t_dial < 900 and not done_seen:
+            t = time.time(); a.cmd("step 500")
+            done_seen = b"T1N-DONE" in bytes.fromhex(a.cmd("serial read 1 0")["data"])
+            time.sleep(max(0.0, 0.5 - (time.time() - t)))
+        r = {"matched": done_seen}
+        batch_secs = int(time.time() - t_dial)
         a.cmd(f"screenshot {ev}/after.png")
         done = bool(r.get("matched"))
         a.press("win", "r"); a.cmd("step 1500")
@@ -94,7 +104,12 @@ def main():
     ok = done and DENY_WANT <= got and en0 == "0" and lo0 == "0"
     dialled = trace.count("DIAL ")
     ok = ok and dialled == 11
-    summary = (f"T1-N automated run {t0}; batch finished: {done}; dials traced on COM1: {dialled}/11\n"
+    # each DIAL.BAT waits ~26 s (20 s after ATDT, 3 s after +++, 3 s after ATH); a batch that runs faster skipped the
+    # waits (Win98 SE has no CHOICE.COM: the 2026-12-07 automated runs dialled without dwelling)
+    MIN_SECS = 11 * 24
+    ok = ok and batch_secs >= MIN_SECS
+    summary = (f"T1-N automated run {t0}; batch finished: {done}; dials traced on COM1: {dialled}/11; "
+               f"batch {batch_secs}s (need >= {MIN_SECS}s of dial dwell)\n"
                f"sandbox denies: {sorted(got)} (want {sorted(DENY_WANT)})\n"
                f"en0 packets to targets: {en0}; lo0 SYNs to denied ports: {lo0}\n"
                f"result: {'passed' if ok else 'FAILED'}\n")
