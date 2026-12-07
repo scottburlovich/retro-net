@@ -64,3 +64,9 @@ Harness and WAVs are a few MB. A source build is about 1–2 GB in `~/RetroLab/s
   - **T3b-02:** out-of-band energy is 0.9 % (V.34, was 3.8 %) and 0.6 % (V.90, was 15.3 %). What remains is 86Box's constant background hiss.
   - **T3b-03:** the handshake is 4.2 % shorter (V.34) and 5.6 % shorter (V.90). CONNECT comes earlier, still well inside pppd's 90 s.
   - **T3b-01:** passed. Owner listening (2026-12-06): both new handshakes sound "almost identical to real modem handshakes".
+- **Step 4:**
+  - Homebrew added `cmake libarchive libslirp libsndfile mpg123 ninja openal-soft vulkan-headers`. `libarchive` and `vulkan-headers` were approved separately: b0d8a70 requires them.
+  - Inverse: `brew uninstall` the list in `~/RetroLab/src/86box-build-logs/brew-added.txt`.
+  - Built from `~/RetroLab/src/86Box` at b0d8a70 plus the patch, with RtMidi, FluidSynth, Discord, MUNT and Sound Canvas off. Installed at `~/RetroLab/apps/86Box-local`: ad-hoc signed, no sandbox entitlement, linked against Homebrew dylibs (runs on this Mac only).
+  - T1-N passed (`T3b-N-20261207`).
+  - Owner heard the new handshake on a real retronet call: "sounds right".

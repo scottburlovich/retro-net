@@ -68,4 +68,4 @@
 | T3b-01 | passed 2026-12-06 | owner listening; WAVs in ~/RetroLab/src/modem-sound-{out,new}/ | New V.34 and V.90 handshakes sound almost identical to real modems (originals: ranging and training wrong) |
 | T3b-02 | passed 2026-12-06 | tools/modem-sound/analyze.py on the WAVs | Out-of-band (>3.6 kHz) energy 0.9 % V.34 (was 3.8 %), 0.6 % V.90 (was 15.3 %); segment order per research.md §5 |
 | T3b-03 | passed 2026-12-06 | render.c output | Handshake length −4.2 % (V.34), −5.6 % (V.90), within ±10 % |
-| T1-N on local 86Box build (Phase 3b) | passed 2026-12-06 | T3b-N-20261207/SUMMARY.txt | All direct dials sandbox-denied (3080 dialled as :308, denied); en0 0 packets to targets; lo0 5401 only. Retronet call: 35 s handshake, CHAP, 10.64.1.10, IE pages |
+| T1-N on local 86Box build (Phase 3b) | passed 2026-12-06 | T3b-N-20261207/SUMMARY.txt | All direct dials sandbox-denied (3080 dialled as :308, denied); en0 0 packets to targets; lo0 5401 only. Retronet call: 35 s handshake, CHAP, 10.64.1.10, IE pages; owner: in-guest handshake "sounds right" |
