@@ -45,12 +45,12 @@ t403() {
     kill -9 $pid; sleep 3; client_down 2
     [ "$(leases_held)" = 3 ] || { res T4-03 "FAIL lease not freed after kill -9 ($(leases_held) held)"; return; }
     client_up 2 ""; b=$(wait_ip 2 90)
-    # wrong password: must fail and leave no lease behind
-    client_up 6 "password wrong-on-purpose"; sleep 15; held=$(leases_held); client_down 6
     # client EOF: drop client 3's transport, its lease must come back
     kill "$(cat "$R/socat3")"; sleep 6; client_down 3; held_eof=$(leases_held)
-    [ "$b" = "$a2" ] && [ "$held" = 4 ] && [ "$held_eof" = 3 ] \
-        && res T4-03 "PASS kill -9 freed $a2 (reused), bad password left 4 held, EOF freed a line" \
+    # wrong password on the freed line: CHAP must fail and give the line back
+    client_up 6 "password wrong-on-purpose"; sleep 15; held=$(leases_held); client_down 6
+    [ "$b" = "$a2" ] && [ "$held_eof" = 3 ] && [ "$held" = 3 ] \
+        && res T4-03 "PASS kill -9 freed $a2 (reused), EOF freed a line, bad password gave it back" \
         || res T4-03 "FAIL reuse=$b want $a2, held after badpw=$held, after EOF=$held_eof"
 }
 t404() {
