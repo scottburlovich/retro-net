@@ -1,6 +1,6 @@
 # Phase 3b approval list: modem handshake sound fidelity (draft, 2026-12-06)
 
-Starting point: checkpoint `p3-p6-final`. Goal: make 86Box's synthesized V.34/V.90 handshake sound like a real modem, especially the parts T3-01 found wrong (ranging, probing, echo-canceller training). The fix is offered upstream. This is custom 86Box development (plan Branch C, "only if native options fall short"). T3-01 is the evidence that they did. Nothing runs until approved; every step has an inverse.
+Starting point: checkpoint `p3-p6-final`. Goal: make 86Box's synthesized V.34/V.90 handshake sound like a real modem, especially the parts T3-01 found wrong (ranging, probing, echo-canceller training). The changes stay local: nothing is contributed upstream (owner decision 2026-12-06). This is custom 86Box development (plan Branch C, "only if native options fall short"). T3-01 is the evidence that they did. Nothing runs until approved; every step has an inverse.
 
 ## What is wrong today (read from `modem_sound.c@5e0d0b5`, lines in that file)
 The file says it is "a recognisable imitation … not a bit-exact copy" (L105-L109). Against ITU-T V.34 (02/98) §10–11 and V.8:
@@ -24,7 +24,7 @@ The file says it is "a recognisable imitation … not a bit-exact copy" (L105-L1
 - Optional reference audio: a freely licensed real handshake recording (e.g. Wikimedia Commons, license recorded), in its own directory, used only for listening and comparison.
 - Inverse: delete those directories.
 
-## 3. Fix the synthesis (patch on a local branch of upstream 86Box, not committed here)
+## 3. Fix the synthesis (patch kept in this repo as `tools/modem-sound/modem_sound.patch` against upstream `b0d8a70`; the upstream source itself is not committed)
 In this order, each step with a before/after WAV pair for you to listen to (`afplay`, no emulator needed):
 - (a) Line band-pass, 300–3400 Hz, on the mixed output.
 - (b) Root-raised-cosine pulse shaping for all PSK/QAM segments (roll-off about 0.25). This fixes the buzz in TRN, MPh, INFO and B1.
@@ -41,13 +41,10 @@ In this order, each step with a before/after WAV pair for you to listen to (`afp
 - Run it only through `run-86box.sh` with `RETRO_86BOX`. **Full T1-N, including `0000` and `000000000000`, is mandatory** before it may dial pppd, as for any new binary.
 - Inverse: `brew uninstall` the formulas added (recorded list), delete `~/RetroLab/src/86Box` and `~/RetroLab/apps/86Box-local`.
 
-## 5. Upstream (owner approval to publish)
-- An issue first on 86Box/86Box, describing points 1–6 with WAVs, then a PR from your account if the maintainers agree.
-- Nothing is posted without your explicit go-ahead on the exact text.
-
 ## Not in this phase
 - Changing modem timing or CONNECT behaviour.
 - V.32/V.22/V.21 sounds (T3-01 didn't flag them).
+- Contributing upstream (issue or PR): owner decision, local only.
 - Bit-exact modulation (that would be a real softmodem; out of scope).
 
 ## Storage
