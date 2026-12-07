@@ -14,6 +14,7 @@ mode=${1:-}; ts=${2:-$(date -u +%Y%m%dT%H%M%SZ)}
 FILES="isp/ppp/peers/retro-line:/etc/ppp/peers/retro-line:644
 local/secrets/pap-secrets:/etc/ppp/pap-secrets:600
 local/secrets/chap-secrets:/etc/ppp/chap-secrets:600
+isp/ppp/retro-lease:/usr/local/sbin/retro-lease:755
 isp/ppp/retro-session:/etc/ppp/ip-up.d/retro-session:755
 isp/ppp/retro-session:/etc/ppp/ip-down.d/retro-session:755
 isp/ppp/systemd/retro-line1.service:/etc/systemd/system/retro-line1.service:644

@@ -5,7 +5,8 @@ Starting point: checkpoint `p3b-final`. Goal (plan Track S): several subscribers
 ## Design
 - **One number, a hunt group of 4 lines.**
   - All 86Box machines keep dialling `5550142` → `127.0.0.1:5401`. The sandbox profile is unchanged.
-  - socat changes from `max-children=1` to `max-children=4`. A fifth call gets no line: socat refuses it, so the modem shows NO CARRIER (the observed outcome is recorded).
+  - socat changes from `max-children=1` to `max-children=5`. The 5th child is the "busy" path: the wrapper finds no free address and exits, so the call drops and the modem shows NO CARRIER.
+  - With `max-children=4`, a 5th call would instead hang in socat's listen backlog after CONNECT.
 - **Lease before pppd** (review finding 2).
   - socat runs `/usr/local/sbin/retro-lease` instead of pppd. It takes the first free `flock -n /run/retro-isp/lease/10.64.1.N` (N = 10..13), then `exec pppd call retro-line 10.64.0.1:10.64.1.N ipparam isp1-lineK logfile …/ppp-lineK.log` with the lock fd inherited.
   - The kernel drops the lock when pppd exits for any reason: EOF, auth failure, `kill -9`, socat crash.
@@ -25,7 +26,7 @@ Starting point: checkpoint `p3b-final`. Goal (plan Track S): several subscribers
 
 ## 2. Repo work (no host/VM change)
 - `isp/ppp/retro-lease` (+ a self-test: lock, exec, release on kill).
-- `retro-line1.service`: `max-children=4`, EXEC the wrapper.
+- `retro-line1.service`: `max-children=5`, EXEC the wrapper.
 - `deploy-nas.sh` FILES entry.
 - `tests/t4_lines.sh`, which runs in the VM: up to 5 scripted PPP clients, each `socat TCP:10.0.2.15:5401 PTY,link=/run/t4/cN` plus `ip netns exec t4cN pppd /run/t4/cN user dialtest…`, in their own network namespaces so their routes never touch the NAS.
   - Exercises concurrency, the 5th-call outcome, `kill -9`, wrong password and EOF.
@@ -48,7 +49,7 @@ Starting point: checkpoint `p3b-final`. Goal (plan Track S): several subscribers
 |---|---|---|
 | T4-N | Full T1-N/T2-N after the install window and after deploy | passed (mandatory) |
 | T4-01 | 4 scripted clients at once | 4 sessions, unique 10.64.1.10-13, each pings 10.65.0.53 |
-| T4-02 | 5th call while 4 are up | outcome recorded (expected: refused → NO CARRIER); no 5th pppd |
+| T4-02 | 5th call while 4 are up | wrapper logs "all lines busy" and exits; call drops (NO CARRIER); no 5th pppd |
 | T4-03 | `kill -9` a session's pppd, wrong password, client EOF, socat restart | lease file unlocked within 5 s each time; next call gets the freed address; no stale `ppp*` |
 | T4-04 | 20 connect/disconnect cycles across 4 lines | no leaked locks, processes or interfaces |
 | T4-05 | Two Win98 guests (win98-dialup-p3 + win98-dialup-2) online together | both browse www.retronet.test; distinct addresses in nginx log |

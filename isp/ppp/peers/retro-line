@@ -4,7 +4,7 @@ nopersist
 require-chap         # MD5-CHAP default since 2026-12-06 (PAP passed T1-04). Never noauth.
 refuse-eap
 name retronas
-10.64.0.1:10.64.1.10
+# local:remote address comes from retro-lease (one of 10.64.1.10-13 per line)
 noipv6
 nodefaultroute
 noproxyarp
@@ -18,6 +18,6 @@ lcp-max-configure 30
 idle 1800
 maxconnect 14400
 debug
-logfile /var/log/retro-isp/ppp-line1.log
-ipparam isp1-line1
+# logfile and ipparam per line: set by retro-lease
+
 # record /var/log/retro-isp/line1.rec   # diagnostic runs only (T1-09); view: tests/ppp_record_decode.py (Debian 13 ppp has no pppdump)

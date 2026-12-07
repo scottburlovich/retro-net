@@ -1,0 +1,19 @@
+#!/bin/sh
+# /usr/local/sbin/retro-lease: socat EXEC target for the ISP1 hunt group (Phase 4, review finding 2).
+# Takes the first free subscriber address with a non-blocking flock, then exec's pppd with the lock fd (9)
+# inherited, so the kernel frees the address whenever pppd ends (EOF, auth failure, kill -9, socat crash).
+# No free address: log and exit, which drops the call (the modem shows NO CARRIER).
+set -u
+D=${RETRO_LEASE_DIR:-/run/retro-isp/lease}
+PPPD=${RETRO_PPPD:-/usr/sbin/pppd}
+mkdir -p "$D"
+for n in 10 11 12 13; do
+    exec 9>"$D/10.64.1.$n"
+    if flock -n 9; then
+        k=$((n - 9))
+        exec "$PPPD" call retro-line "10.64.0.1:10.64.1.$n" ipparam "isp1-line$k" logfile "/var/log/retro-isp/ppp-line$k.log"
+    fi
+done
+exec 9>&-
+logger -t retro-lease "all lines busy, call dropped"
+exit 1
