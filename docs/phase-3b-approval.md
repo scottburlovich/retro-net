@@ -63,4 +63,4 @@ Harness and WAVs are a few MB. A source build is about 1–2 GB in `~/RetroLab/s
   - (c)–(f) The V.34/V.90 timeline is rebuilt per `research.md` §5.
   - **T3b-02:** out-of-band energy is 0.9 % (V.34, was 3.8 %) and 0.6 % (V.90, was 15.3 %). What remains is 86Box's constant background hiss.
   - **T3b-03:** the handshake is 4.2 % shorter (V.34) and 5.6 % shorter (V.90). CONNECT comes earlier, still well inside pppd's 90 s.
-  - **T3b-01:** owner listening, pending.
+  - **T3b-01:** passed. Owner listening (2026-12-06): both new handshakes sound "almost identical to real modem handshakes".

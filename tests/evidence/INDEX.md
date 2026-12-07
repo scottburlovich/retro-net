@@ -65,3 +65,6 @@
 | T6-02..06 (from Win98) | not tested | | Owner skipped Win98 clients; server side passed from the NAS (T6-01..06 row above) |
 | T6-N | passed 2026-12-06 | T3-N-20261207/SUMMARY.txt | The b11402 T1-N run above was after the Phase 6 install window and topology rebuild (dial list incl. 127.0.0.1:3080/:5001) |
 | T6-R | passed (NAS page not tested) 2026-12-06 | T3-N-20261207/nas-line1.log, www-access.log | CHAP call ok; guest resolved www.retronet.test via 10.65.0.53 and loaded it across R1 (T2-01/02) |
+| T3b-01 | passed 2026-12-06 | owner listening; WAVs in ~/RetroLab/src/modem-sound-{out,new}/ | New V.34 and V.90 handshakes sound almost identical to real modems (originals: ranging and training wrong) |
+| T3b-02 | passed 2026-12-06 | tools/modem-sound/analyze.py on the WAVs | Out-of-band (>3.6 kHz) energy 0.9 % V.34 (was 3.8 %), 0.6 % V.90 (was 15.3 %); segment order per research.md §5 |
+| T3b-03 | passed 2026-12-06 | render.c output | Handshake length −4.2 % (V.34), −5.6 % (V.90), within ±10 % |
