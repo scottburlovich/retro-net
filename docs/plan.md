@@ -129,6 +129,19 @@ Dominant uncertainty: E1 (sandboxing 86Box) and E2 (transparency).
 - **Phase 8:** consolidate the scripts written along the way. The 86Box automation socket only on a self-built Unix-socket build.
 - **Phase 9:** ISP2 + FRR transit with private ASNs and eBGP. Per-ISP NAS netns/VRF (finding 6). Test that a BGP withdraw breaks cross-ISP traffic. No real peering, ever.
 
+**Drafted 2026-12-06 (owner asked for all optional paths plus NOC apps and full-stack automation).** Approval lists:
+- `phase-8-approval.md`: rebuild everything from media with Ansible, `labctl` and the 86Box automation socket.
+- `phase-5-approval.md`: RADIUS.
+- `phase-10-approval.md` (new): NOC and staff apps in a `noc` VM.
+- `phase-7-approval.md`: numbers, BBS, true BUSY.
+- `phase-9-approval.md`: ISP2 and transit.
+- `phase-11-roadmap.md`: further ideas.
+
+Recommended order: **8 → 5 → 10 → 7 → 9 → 11.x**.
+- 8 first, so every later phase is written as code and rebuilt rather than done by hand.
+- 5 before 10, because the customer manager needs the RADIUS database.
+- 7 and 9 are independent of each other.
+
 ## Risks (top)
 | Risk | Fallback |
 |---|---|

@@ -76,3 +76,4 @@
 | T4-04 | passed 2026-12-06 | T4-20261207/t4-lines.txt | 20 cycles: 0 leases, 0 pppd, 0 ppp ifaces |
 | T4-05 | passed 2026-12-06 | T4-20261207/T4-05-SUMMARY.txt, guest-session-nas.txt | dialtest2 10.64.1.10 + dialtest 10.64.1.11 online together 2 min 12 s, both in nginx log; CHAP on pppd 2.5.5 |
 | T4-06 | not tested | | Host CPU/RAM with 2 guests not sampled during the session; E7 single-guest figures (T1-R1) still stand |
+| Drafts for Phases 5, 7–11 (tooling, packages, 86Box automation and result codes) | reference 2026-12-06 | DRAFT-P5-11-20261207/tooling-packages.txt, automation-cmds.txt, net_modem-results.txt | Debian 13 arm64 has freeradius 3.2.7, postgresql 17, nagios4 4.4.6, mrtg, smokeping, rancid, nfdump, softflowd, python3-django 4.2; 86Box b0d8a70 automation socket commands; BUSY never sent by net_modem.c |

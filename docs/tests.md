@@ -63,4 +63,4 @@ T6-01 IE portal/search/~dialtest · T6-02 FTP put into public_html, served by ng
 T4-N isolation after the pppd install window and the hunt-group deploy · T4-01 4 scripted clients at once, unique 10.64.1.10–13, each pings 10.64.0.1 · T4-02 5th call: `retro-lease` logs "all lines busy", no 5th pppd · T4-03 `kill -9`, client EOF and wrong password each free the lease; freed address reused · T4-04 20 cycles leave no locks, pppd or `ppp*` · T4-05 two Win98 guests online together, distinct addresses in the nginx log · T4-06 E7 host cost with 2 guests. Runner: `tests/t4_lines.sh all` (in the VM, sudo).
 
 ## Later phases
-Defined at each preceding gate (see `plan.md`): T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.
+Drafted catalogues: T5 in `phase-5-approval.md`, T7 in `phase-7-approval.md`, T8 in `phase-8-approval.md`, T9 in `phase-9-approval.md`, T10 in `phase-10-approval.md`. Earlier outline: T5 AAA, T6 services + egress, T9 BGP withdraw breaks cross-ISP traffic.
