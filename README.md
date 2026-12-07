@@ -23,7 +23,7 @@ GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IR
 | ISP1 in GNS3 with FRR, period services | done (Phases 2, 6) |
 | Modem handshake sounds rebuilt from the ITU V.34/V.90 texts (local 86Box patch) | done (Phase 3b) |
 | Four-line hunt group, lease-before-pppd, second subscriber, pppd 2.5.5 | done (Phase 4) |
-| One-command rebuild (`labctl`, Ansible, 86Box automation socket, unattended Win98) | in progress (Phase 8) |
+| One-command rebuild (`labctl`, Ansible, 86Box automation socket, unattended Win98) | done (Phase 8) |
 | RADIUS, NOC/staff apps, phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 5, 10, 7, 9, 11) |
 
 Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
@@ -48,6 +48,17 @@ infrastructure/host/run-86box.sh ~/RetroLab/machines/win98-dialup-2   # the ONLY
 ./labctl test t4                                  # 4-line hunt group tests inside the VM
 ./labctl --dry-run nas                            # Ansible --check --diff of the NAS config
 ./labctl checkpoint my-checkpoint                 # APFS clones of every VM and machine (all stopped)
+./labctl restore my-checkpoint                    # live copies move to checkpoints/displaced/, then re-run T1-N
+```
+From scratch (Phase 8; each step is idempotent or refuses to overwrite):
+```bash
+./labctl vm build retrolab-new                    # preseeded Debian install, ~2 min
+./labctl window open retrolab-new && ./labctl window-setup --host retrolab-new && ./labctl window close retrolab-new
+./labctl nas --host retrolab-new && ./labctl topology up
+tools/win98-build.py win98-new tests/evidence/W98-$(date +%Y%m%d)   # Win98 SE from your media, ~8 min, no input
+./labctl test isolation ~/RetroLab/machines/win98-new tests/evidence/T1N-$(date +%Y%m%d)
+tools/win98-dun.py ~/RetroLab/machines/win98-new tests/evidence/DUN-$(date +%Y%m%d)  # saves the PPP password, dials once
+./labctl subscriber add win98-two --from ~/RetroLab/machines/win98-new --baud 33600
 ```
 In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, then browse
 `http://www.retronet.test/`.

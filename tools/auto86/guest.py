@@ -41,6 +41,13 @@ class Guest:
     def boot(self, ms=100000):
         self.a.cmd("ff on"); self.a.cmd(f"step {ms}"); self.shot("desktop")
 
+    def hold(self, secs):
+        """Keep the guest running for secs of wall-clock time: a held machine only runs inside step, which can
+        outpace real time even with ff off, and modem/pppd/TCP timers on the other end are wall-clock."""
+        t = time.time() + secs
+        while time.time() < t:
+            self.a.cmd("step 250")
+
     def run(self, command, settle_ms=1500):
         """Start -> Run, type the command, Enter."""
         self.a.press("win", "r"); self.a.cmd(f"step {settle_ms}")

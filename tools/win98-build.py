@@ -127,6 +127,9 @@ def main():
         a.cmd("step 120000"); g.shot("settled")                           # RunOnce runs inside Setup's last stage
         a.type("\n"); a.cmd("step 30000"); g.shot("first-logon")           # Setup restarts to the logon: empty password
                                                                           # = no prompt on later boots, and a PWL for DUN
+        for k, ms in (("\n", 3000), ("\n", 3000), (" ", 500), ("\n", 8000), ("\n", 8000), ("\n", 45000)):
+            a.type(k); a.cmd(f"step {ms}")  # PnP Monitor wizard: Next, Next, untick floppy, Next, Next, Finish
+        g.shot("desktop")
         open(f"{ev}/com1.txt", "wb").write(g.com1())
         g.shutdown()
     except BaseException:

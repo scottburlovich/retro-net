@@ -195,9 +195,19 @@ def restore(name):
         if item == "CHECKPOINT.txt" or item.startswith("86Box"):
             continue
         live = f"{LAB}/vms/{item}" if item.endswith(".utm") else f"{LAB}/machines/{item}"
+        if item.endswith(".utm") and os.path.isdir(live):
+            # UTM's bookmark follows the bundle directory if it moves: keep it, swap its contents
+            run(["mkdir", "-p", f"{d}/{item}"])
+            for child in sorted(os.listdir(live)):
+                run(["mv", f"{live}/{child}", f"{d}/{item}/"])
+            for child in sorted(os.listdir(f"{c}/{item}")):
+                run(["cp", "-c", "-R", f"{c}/{item}/{child}", f"{live}/"])
+            continue
         if os.path.exists(live):
             run(["mv", live, d])
         run(["cp", "-c", "-R", f"{c}/{item}", live])
+    if any(i.endswith(".utm") for i in os.listdir(c)):
+        utm_reload(sorted(i for i in os.listdir(c) if i.endswith(".utm"))[0][:-4])  # UTM caches VM configs
     print("re-run isolation now: labctl test vm-egress && labctl test isolation <machine> (mandatory after restore)")
 
 def status():
