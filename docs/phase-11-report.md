@@ -59,3 +59,20 @@ Evidence: `T11-12-20261208/wallboard.html`. The other portal pages still answer 
 Findings:
 - The first deploy gave HTTP 500: Postgres `sum()` of bigint arrives as `Decimal`, and dividing that by a float fails.
 - **A `kill -9` of a NAS pppd leaves stale state:** an open radacct row (no Accounting-Stop), so "online now" over-counts, and a `/run/retro-isp/session/<ip>` file (no ip-down), so the NAS's who's-online shows a ghost. `retro-cdr` now removes the session file when the call ends. The open radacct row was worse than a wrong count: with Simultaneous-Use 1 it refused every later login of that customer ("You are already logged in"). A rerun of T11-1d spent half an hour on refused calls. `retro-cdr` now also closes any accounting row still open for the line's address when a call ends (stop cause Lost-Carrier). After a normal hang-up there is nothing left to close. T11-1d now redials as the killed user and checks that no session files remain: passed (`T11-12-20261208/t11-leak.log`).
+
+## 11.3 Unix shell accounts (shell.retronet.test) — passed
+T11-3 (`labctl test t11-shell`, `tests/t11_shell.sh`):
+- **Account:** a throwaway customer is created through the signup spool. `retro-provision` gives it a shell login within a minute.
+- **Login and tools:** scripted subscriber t4c2 telnets to shell.retronet.test and logs in with the RADIUS password. It sees the motd and finds lynx, alpine and irssi installed. Its `.pinerc` reads mail over IMAP, and `lynx -dump http://www.retronet.test/` renders "RetroNet Home Page".
+- **Isolation:** from the shell, DB 10.65.1.54:5432, AAA 10.65.1.12 and the NOC 10.99.0.30 are closed, while SMTP on the service LAN is open. `ip route add` is refused ("Operation not permitted").
+- **Egress:** the container reaches none of 1.1.1.1:80/53, 10.0.2.2:22, 10.0.2.3:53, 10.99.0.30:22 (`shell-egress.txt`).
+- **Monitoring:** Nagios shows host `shell` and TELNET OK.
+- The test removes its customer and shell user afterwards. Decision: D19.
+
+Findings:
+- Alpine's busybox-extras installs `telnetd` as its own binary; `busybox telnetd` exits 127 ("applet not found").
+- **GNS3 keeps a node's container across restarts:** a rebuilt image only takes effect once the container is recreated. The rebuilds needed no network (only the COPY layer changed, the apk layer was cached). Site rules now live in a node file (`rules.sh`), so they change without a rebuild.
+- **GNS3 Docker nodes get no resolv.conf.** The start script writes one pointing at 10.65.0.53.
+- **A prohibit route for the NOC LAN also blocked replies to Nagios** (host DOWN, TELNET CRITICAL). The NAS already blocks new connections towards the NOC, so the route was removed.
+- **GNS3 ran out of aux ports at 19 Docker nodes** (range 5000–5019). It was widened to 5039. Deleting a node whose container had crashed failed in ubridge with HTTP 500 and kept its port until gns3server restarted.
+- The test's first runs: the end marker matched the shell's echo of the command line, busybox `command -v` prints only its first argument, and the lynx check matched the motd.

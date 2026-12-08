@@ -22,6 +22,7 @@ service_images:
   - {name: "retro-news:1", dir: news, base_arg: BASE, base: trixie}
   - {name: "retro-aaa:2", dir: aaa, base_arg: BASE, base: trixie}    # :2 = NOC radtest client (Phase 10)
   - {name: "retro-db:1", dir: db, base_arg: BASE, base: trixie}
+  - {name: "retro-shell:1", dir: shell, base_arg: BASE, base: alpine}   # Phase 11.3
 # repo source -> VM destination
 nas_files:
   - {src: isp/ppp/peers/retro-line, dest: /etc/ppp/peers/retro-line, mode: "0644", notify: restart lines}

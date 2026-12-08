@@ -1,10 +1,11 @@
 #!/bin/sh
 # retro-provision — NOC provisioning (Phase 10; root, every minute from retro-provision.timer).
-# Personal web space + FTP for NOC accounts with noc_account.webspace: ensures the UNIX user (FTP password = the RADIUS
+# Personal web space + FTP (and, Phase 11.3, a shell.retronet.test login) for NOC accounts with noc_account.webspace: ensures the UNIX user (FTP password = the RADIUS
 # password), ~/public_html and a starter page in the GNS3 WWW container, then marks queued jobs done. Reconciles every
 # run, so users come back after a WWW restart. Mail needs nothing here (retro-mail looks mailboxes up in retro-db).
 set -u
 DB=$(docker ps -q --filter name='^GNS3\.DB\.' | head -1); WWW=$(docker ps -q --filter name='^GNS3\.WWW\.' | head -1)
+SHELL=$(docker ps -q --filter name='^GNS3\.SHELL\.' | head -1)   # Phase 11.3: shell.retronet.test (optional)
 [ -n "$DB" ] && [ -n "$WWW" ] || exit 0
 q() { docker exec -i "$DB" su postgres -s /bin/sh -c "psql -d radius -Atq -F ' ' -v ON_ERROR_STOP=1" 2>/dev/null; }
 echo "SELECT 1 FROM noc_account LIMIT 0" | q >/dev/null || exit 0   # NOC schema not migrated yet
@@ -20,6 +21,14 @@ while read -r u p; do
     [ -f "/home/$u/public_html/index.html" ] || printf "<HTML><HEAD><TITLE>%s on RetroNet</TITLE></HEAD><BODY BGCOLOR=\"#FFFFFF\"><H1>Welcome to %s'"'"'s home page</H1><P>Under construction. Upload your pages by FTP to www.retronet.test.</P></BODY></HTML>\n" "$u" "$u" > "/home/$u/public_html/index.html"
     chown -R "$u:$u" "/home/$u"; chmod 755 "/home/$u" "/home/$u/public_html"
     [ $new = 1 ] && echo created || true' | grep -q created && logger -t retro-provision "web space for $u"
+  # Phase 11.3: the same account on the shell box (telnet login = the RADIUS password; pine reads mail over IMAP)
+  [ -n "$SHELL" ] && printf '%s\n%s\n' "$u" "$p" | docker exec -i "$SHELL" sh -c '
+    read -r u; read -r p; new=0
+    id "$u" >/dev/null 2>&1 || { adduser -D -h "/home/$u" -s /bin/sh "$u" && new=1; }
+    echo "$u:$p" | chpasswd >/dev/null 2>&1
+    [ -f "/home/$u/.pinerc" ] || printf "user-domain=retronet.test\nsmtp-server=mail.retronet.test\ninbox-path={mail.retronet.test/user=%s}INBOX\n" "$u" > "/home/$u/.pinerc"
+    chown -R "$u:$u" "/home/$u"; chmod 700 "/home/$u"
+    [ $new = 1 ] && echo created || true' | grep -q created && logger -t retro-provision "shell account for $u"
 done
 echo "UPDATE noc_provisionjob SET done_at = now(), result = 'ok' WHERE done_at IS NULL" | q >/dev/null
 exit 0

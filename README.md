@@ -79,7 +79,7 @@ tools/noc-seed.py && tools/radius-seed.py         # NOC secrets (SNMP, staff, ki
 ./labctl nas && ./labctl nas --host noc           # NAS mgmt side, then the NOC apps (one Ansible playbook)
 ```
 In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, then browse
-`http://www.retronet.test/`. For the BBS, dial `5550171` in HyperTerminal, press Enter and sign up with `NEW`. `5550199` is always busy. `5550144` is the online signup number: user `signup` (password in `local/secrets/signup.env`), then open `http://10.64.0.1/signup.html`. `5550150` is BlueWave, the second ISP (`www.bluewave.test`).
+`http://www.retronet.test/`. For the BBS, dial `5550171` in HyperTerminal, press Enter and sign up with `NEW`. `5550199` is always busy. `5550144` is the online signup number: user `signup` (password in `local/secrets/signup.env`), then open `http://10.64.0.1/signup.html`. Customers can `telnet shell.retronet.test` (pine, lynx, irssi). `5550150` is BlueWave, the second ISP (`www.bluewave.test`).
 
 ## Rules (from [`CLAUDE.md`](CLAUDE.md))
 - **Isolation before connectivity.** The 86Box phonebook is not access control; the sandbox is. The isolation tests

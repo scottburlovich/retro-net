@@ -138,3 +138,11 @@ ipparam isp1-line1
   - The form is `/signup.html` with `cgi-bin/signup`, run as www-data (busybox httpd now drops to www-data). It validates the fields and drops a request into `/var/spool/retro-signup`. It never touches the database.
   - `retro-signup` (root, a systemd path unit) checks the request again and, in one transaction, creates the NOC customer, the account (mailbox + web space), the RADIUS password and plan, and a provisioning job. It allows at most 10 signups an hour.
   - Inverse: remove the `signup` rows from plans.sql and the seed, disable `retro-signup.path`, and drop the set and its rule.
+
+## D19 — Phase 11.3 shell.retronet.test · Accepted (owner: "All phases including 11's additional ideas approved"; built 2026-12-08)
+- New GNS3 node SHELL (`retro-shell:1`, built in an install window on the pinned Alpine digest: busybox-extras telnetd, lynx, alpine, irssi) at 10.65.0.23 on SW1 eth6. Plaintext telnet, lab only.
+- Accounts: `retro-provision` gives every active web-space account the same login on the shell box (password = the RADIUS password; a `.pinerc` reading mail over IMAP). Accounts are reconciled every minute, so they come back after a container restart.
+- Isolation: the node file `/etc/retro/rules.sh` adds `prohibit 10.65.1.0/24` (backend AAA/DB); shell users aren't root and can't change routes. The NOC LAN is closed by the NAS forward chain (only replies go towards 10.99.0.30). A prohibit route for it also broke Nagios's checks of the host.
+- Nagios: host `shell` + service TELNET; the NAS lets the NOC reach tcp/23 on the service LAN.
+- The GNS3 console/aux range grew from 5000–5019 to 5000–5039: every Docker node takes an aux port, and the 19th node found none. Consoles are off and only 5000–5009 are forwarded, so nothing new is reachable from the host.
+- Inverse: delete the SHELL node in GNS3; remove the provisioning block, the Nagios host and the nftables port.
