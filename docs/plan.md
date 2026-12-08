@@ -127,7 +127,7 @@ Dominant uncertainty: E1 (sandboxing 86Box) and E2 (transparency).
 - **Phase 5:** FreeRADIUS + pppd radius plugin, accounting, a CLI before any dashboard.
 - **Phase 7:** phonebook number→port mapping, a busy number, BBS reached without PPP. A Go exchange only if needed. **Done 2026-12-07** (`phase-7-report.md`, D15): no exchange needed.
 - **Phase 8:** consolidate the scripts written along the way. The 86Box automation socket only on a self-built Unix-socket build.
-- **Phase 9:** ISP2 + FRR transit with private ASNs and eBGP. Per-ISP NAS netns/VRF (finding 6). Test that a BGP withdraw breaks cross-ISP traffic. No real peering, ever.
+- **Phase 9:** ISP2 + FRR transit with private ASNs and eBGP. Per-ISP NAS netns/VRF (finding 6). Test that a BGP withdraw breaks cross-ISP traffic. No real peering, ever. **Done 2026-12-08** (`phase-9-report.md`, D16): one shared GNS3 project, scripted ISP2 subscribers.
 
 **Drafted 2026-12-06 (owner asked for all optional paths plus NOC apps and full-stack automation).** Approval lists:
 - `phase-8-approval.md`: rebuild everything from media with Ansible, `labctl` and the 86Box automation socket.

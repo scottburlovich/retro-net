@@ -1,0 +1,28 @@
+#!/bin/sh
+# /usr/local/sbin/retro-isp2-ns: ISP2 BlueWave's NAS network namespace (Phase 9, review finding 6).
+# Usage: retro-isp2-ns [--dry-run] up | down
+#   up    netns isp2: lo, nas0 10.66.0.1/32 (PPP local address), veth isp2-up 10.66.255.1/30 to R2 (other end isp2-br
+#         in br-isp2-up), routes to the ISP2 LANs and the other lab aggregates via R2 (no default route), forwarding on,
+#         IPv6 off, its own nftables ruleset (/etc/retro-isp/nftables-isp2.conf). Idempotent.
+#   down  deletes the namespace (the inverse; pppd sessions inside it end with it).
+# ISP1 stays in the root namespace. shortcut: ISP1 isn't moved into a namespace of its own; do it for a third ISP.
+set -eu
+DRY=; [ "${1:-}" = --dry-run ] && { DRY=1; shift; }
+run() { if [ -n "$DRY" ]; then echo "+ $*"; else "$@"; fi; }
+NS="ip -n isp2"
+case "${1:-}" in
+up)
+    ip netns list | grep -qw isp2 || run ip netns add isp2
+    ip link show isp2-br >/dev/null 2>&1 || run ip link add isp2-br type veth peer name isp2-up netns isp2
+    run ip link set isp2-br master br-isp2-up up
+    run $NS link set lo up
+    $NS link show nas0 >/dev/null 2>&1 || run $NS link add nas0 type dummy
+    run $NS addr replace 10.66.0.1/32 dev nas0; run $NS link set nas0 up
+    run $NS addr replace 10.66.255.1/30 dev isp2-up; run $NS link set isp2-up up
+    for net in 10.67.0.0/16 10.64.0.0/15 10.80.0.0/16; do run $NS route replace $net via 10.66.255.2 dev isp2-up; done
+    run ip netns exec isp2 sh -c 'echo 1 > /proc/sys/net/ipv4/ip_forward; echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6; echo 1 > /proc/sys/net/ipv6/conf/default/disable_ipv6'
+    run ip netns exec isp2 nft -f /etc/retro-isp/nftables-isp2.conf ;;
+down)
+    ! ip netns list | grep -qw isp2 || run ip netns del isp2 ;;
+*)  echo "usage: $0 [--dry-run] up | down" >&2; exit 2 ;;
+esac

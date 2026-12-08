@@ -1,0 +1,3 @@
+; Phase 9: the lab's .test root (transit AS64600). No real root servers.
+.               3600000  NS  a.root.test.
+a.root.test.    3600000  A   10.80.0.53

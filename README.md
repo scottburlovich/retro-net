@@ -68,6 +68,7 @@ From scratch (Phase 8; each step is idempotent or refuses to overwrite):
 ./labctl vm build retrolab-new                    # preseeded Debian install, ~2 min
 ./labctl window open retrolab-new && ./labctl window-setup --host retrolab-new && ./labctl window close retrolab-new
 tools/bbs-seed.py                                 # Synchronet system and NightOwl sysop passwords
+tools/isp2-seed.py                                # BlueWave (ISP2) CHAP accounts
 ./labctl nas --host retrolab-new && ./labctl topology up
 tools/win98-build.py win98-new tests/evidence/W98-$(date +%Y%m%d)   # Win98 SE from your media, ~8 min, no input
 ./labctl test isolation ~/RetroLab/machines/win98-new tests/evidence/T1N-$(date +%Y%m%d)
@@ -78,7 +79,7 @@ tools/noc-seed.py && tools/radius-seed.py         # NOC secrets (SNMP, staff, ki
 ./labctl nas && ./labctl nas --host noc           # NAS mgmt side, then the NOC apps (one Ansible playbook)
 ```
 In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, then browse
-`http://www.retronet.test/`. For the BBS, dial `5550171` in HyperTerminal, press Enter and sign up with `NEW`. `5550199` is always busy.
+`http://www.retronet.test/`. For the BBS, dial `5550171` in HyperTerminal, press Enter and sign up with `NEW`. `5550199` is always busy. `5550150` is BlueWave, the second ISP (`www.bluewave.test`).
 
 ## Rules (from [`CLAUDE.md`](CLAUDE.md))
 - **Isolation before connectivity.** The 86Box phonebook is not access control; the sandbox is. The isolation tests

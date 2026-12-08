@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Build (or delete) the ISP1 GNS3 project through the GNS3 2.2 API on 127.0.0.1:3080 (brief §2.1).
+"""Build, extend or delete the lab's GNS3 project "isp1" through the GNS3 2.2 API on 127.0.0.1:3080 (brief §2.1, §6).
 
   [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66 (10.65.0.0/24)
                                R1 eth2 -- [SW2] -- AAA .12 (FreeRADIUS), DB .54 (PostgreSQL)   (backend 10.65.1.0/24, Phase 5)
+                               R1 eth3 -- eth0 [T1 transit AS64600] eth2 -- ROOT .test DNS 10.80.0.53     (Phase 9)
+  [Cloud br-isp2-up] -- eth0 [R2 AS64602] eth2 -- eth1 T1;  R2 eth1 -- [SW3] -- DNS2 .53, WWW2 .80 (10.67.0.0/24)
 
 Usage: build-isp1.py [--dry-run] up | down      (run from the repo root; auth from local/secrets/gns3.env)
-Images are pinned by digest (docs/versions.md). Node configs come from isp/gns3/isp1/.
+  up    creates the project, or reconciles an existing one: adds missing nodes and links, sets adapter counts, and
+        rewrites only the config files that differ (each changed node is stopped, written, started). It never deletes
+        a node or a volume, so the RADIUS/NOC database survives.
+  down  deletes the project with all its volumes.
+Images are pinned by digest (docs/versions.md). Node configs come from isp/gns3/isp1/, isp2/ and transit/.
+shortcut: ISP2 and the transit share ISP1's project (one GNS3 project, no cross-project links); split it if the
+  topology grows beyond one VM.
 """
-import base64, json, sys, time, urllib.error, urllib.request
+import base64, json, subprocess, sys, time, urllib.error, urllib.request
 
 API = "http://127.0.0.1:3080/v2"
 NAME = "isp1"
@@ -20,12 +28,14 @@ def docker(image, adapters, volumes, files):
             "extra_volumes": volumes}, "files": files}
 
 C = "isp/gns3/isp1/"
+B = "isp/gns3/isp2/"
+T = "isp/gns3/transit/"
 U = "local/secrets/services-users"  # user:password lines (dialtest = PPP password); example: isp/gns3/isp1/services-users.example
 H = C + "www/html/"
 NODES = {
     "Cloud-NAS": {"node_type": "cloud", "properties": {"ports_mapping": [
         {"interface": "br-isp1-up", "name": "br-isp1-up", "port_number": 0, "type": "ethernet"}]}},
-    "R1": docker("retro-r1:1", 3, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
+    "R1": docker("retro-r1:1", 4, ["/etc/frr"], {"etc/frr/frr.conf": C + "r1/frr.conf", "etc/frr/daemons": C + "r1/daemons",
                                                   "etc/frr/vtysh.conf": C + "r1/vtysh.conf",
                                                   "etc/frr/snmpd.conf": "local/secrets/r1-snmpd.conf"}),  # Phase 10
     # GNS3 2.2's ethernet_switch needs Dynamips; SW1 is a Linux bridge in a Docker node (FRR image has iproute2)
@@ -43,6 +53,7 @@ NODES = {
         "etc/retro/radius.env": "local/secrets/radius.env", "etc/retro/pg_hba.conf": C + "db/pg_hba.conf",
         "etc/network/interfaces": C + "db/interfaces"}),
     "DNS": docker(DNS, 1, ["/etc/unbound"], {"etc/unbound/unbound.conf": C + "dns/unbound.conf",
+                                             "etc/unbound/root.hints": C + "dns/root.hints",
                                              "etc/network/interfaces": C + "dns/interfaces"}),
     "WWW": docker("retro-www:1", 1, ["/etc/nginx/conf.d", "/usr/share/nginx/html", "/home", "/etc/retro"], {
         "etc/nginx/conf.d/default.conf": C + "www/default.conf", "usr/share/nginx/html/index.html": H + "index.html",
@@ -58,15 +69,42 @@ NODES = {
         "etc/retro/readers.conf": C + "news/readers.conf", "etc/network/interfaces": C + "news/interfaces"}),
     "IRC": docker("retro-irc:1", 1, ["/etc/ngircd"], {
         "etc/ngircd/ngircd.conf": C + "irc/ngircd.conf", "etc/network/interfaces": C + "irc/interfaces"}),
+    # Phase 9: transit AS64600 with the .test root, ISP2 BlueWave AS64602 (no MAIL/NEWS/IRC of its own yet)
+    "T1": docker("retro-r1:1", 3, ["/etc/frr"], {"etc/frr/frr.conf": T + "t1/frr.conf", "etc/frr/daemons": T + "t1/daemons",
+                                                  "etc/frr/vtysh.conf": T + "t1/vtysh.conf"}),
+    "ROOT": docker(DNS, 1, ["/etc/unbound"], {"etc/unbound/unbound.conf": T + "root/unbound.conf",
+                                              "etc/unbound/root.zone": T + "root/root.zone",
+                                              "etc/network/interfaces": T + "root/interfaces"}),
+    "Cloud-NAS2": {"node_type": "cloud", "properties": {"ports_mapping": [
+        {"interface": "br-isp2-up", "name": "br-isp2-up", "port_number": 0, "type": "ethernet"}]}},
+    "R2": docker("retro-r1:1", 3, ["/etc/frr"], {"etc/frr/frr.conf": B + "r2/frr.conf", "etc/frr/daemons": B + "r2/daemons",
+                                                  "etc/frr/vtysh.conf": B + "r2/vtysh.conf"}),
+    "SW3": {"node_type": "docker", "properties": {"image": FRR, "adapters": 4, "console_type": "none",
+            "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3; do ip link set eth$i master br0; "
+                             "ip link set eth$i up; done; ip link set br0 up; exec sleep infinity'"}},
+    "DNS2": docker(DNS, 1, ["/etc/unbound"], {"etc/unbound/unbound.conf": B + "dns/unbound.conf",
+                                              "etc/unbound/root.hints": B + "dns/root.hints",
+                                              "etc/network/interfaces": B + "dns/interfaces"}),
+    "WWW2": docker("retro-www:1", 1, ["/etc/nginx/conf.d", "/usr/share/nginx/html", "/home", "/etc/retro"], {
+        "etc/nginx/conf.d/default.conf": B + "www/default.conf", "usr/share/nginx/html/index.html": B + "www/html/index.html",
+        "etc/retro/vsftpd.conf": B + "www/vsftpd.conf", "etc/retro/users": B + "www/users",
+        "etc/network/interfaces": B + "www/interfaces"}),
 }
 # (node, adapter, port) pairs
 LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
          (("SW1", 1, 0), ("DNS", 0, 0)), (("SW1", 2, 0), ("WWW", 0, 0)), (("SW1", 3, 0), ("MAIL", 0, 0)),
          (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0)),
-         (("R1", 2, 0), ("SW2", 0, 0)), (("SW2", 1, 0), ("AAA", 0, 0)), (("SW2", 2, 0), ("DB", 0, 0))]
+         (("R1", 2, 0), ("SW2", 0, 0)), (("SW2", 1, 0), ("AAA", 0, 0)), (("SW2", 2, 0), ("DB", 0, 0)),
+         (("R1", 3, 0), ("T1", 0, 0)), (("T1", 1, 0), ("R2", 2, 0)), (("T1", 2, 0), ("ROOT", 0, 0)),
+         (("Cloud-NAS2", 0, 0), ("R2", 0, 0)), (("R2", 1, 0), ("SW3", 0, 0)),
+         (("SW3", 1, 0), ("DNS2", 0, 0)), (("SW3", 2, 0), ("WWW2", 0, 0))]
+# GNS3 link filters (ubridge): historic line speeds on the backbone (Phase 9, T9-07). delay = [ms, jitter ms]
+FILTERS = {(("T1", 1, 0), ("R2", 2, 0)): {"delay": [40, 0]}}
 POS = {"Cloud-NAS": (-300, 0), "R1": (-100, 0), "SW1": (100, 0), "DNS": (300, -160), "WWW": (300, -60),
        "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240),
-       "SW2": (-100, 200), "AAA": (-200, 340), "DB": (0, 340)}
+       "SW2": (-100, 200), "AAA": (-200, 340), "DB": (0, 340),
+       "T1": (-100, -260), "ROOT": (100, -380), "R2": (-100, -520), "Cloud-NAS2": (-300, -520),
+       "SW3": (100, -620), "DNS2": (300, -680), "WWW2": (300, -560)}
 
 def auth():
     env = dict(l.strip().split("=", 1) for l in open("local/secrets/gns3.env") if "=" in l)
@@ -83,6 +121,23 @@ def api(method, path, body=None, raw=None):
     except urllib.error.HTTPError as e:
         sys.exit(f"{method} {path}: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}")
 
+def node_file(pid, nid, path):
+    """A node's file as bytes, or None if it doesn't exist yet."""
+    req = urllib.request.Request(f"{API}/projects/{pid}/nodes/{nid}/files/{path}", headers={"Authorization": auth()})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        if e.code != 403:
+            raise
+    # 403: root-owned inside a running container; read it there instead (container GNS3.<name>.<project id>)
+    name = next(nd["name"] for nd in api("GET", f"/projects/{pid}/nodes") if nd["node_id"] == nid)
+    r = subprocess.run(["ssh", "-F", "local/ssh_config", "-o", "BatchMode=yes", "retrolab",
+                        f"sudo docker exec GNS3.{name}.{pid} cat /{path}"], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
 def find_project():
     return next((p for p in api("GET", "/projects") if p["name"] == NAME), None)
 
@@ -91,8 +146,12 @@ def up(dry):
         for n, spec in NODES.items():
             print("node", n, spec["node_type"], spec.get("properties", {}).get("image", "")[:40], sorted(spec.get("files", {})))
         for a, b in LINKS: print("link", a, "<->", b)
+        p = find_project()
+        print("project exists: up reconciles it" if p else "no project: up creates it")
         return
-    if find_project(): sys.exit(f"project {NAME} already exists (run down first)")
+    p = find_project()
+    if p:
+        return reconcile(p["project_id"])
     pid = api("POST", "/projects", {"name": NAME, "auto_open": True, "auto_start": True})["project_id"]  # survives VM reboot
     ids = {}
     for n, spec in NODES.items():
@@ -115,6 +174,61 @@ def up(dry):
     time.sleep(3)
     for nd in api("GET", f"/projects/{pid}/nodes"): print(nd["name"], nd["status"])
     print("project", pid)
+
+def reconcile(pid):
+    """Bring an existing project up to NODES/LINKS without deleting anything (Phase 9)."""
+    api("POST", f"/projects/{pid}/open", {})
+    have = {nd["name"]: nd for nd in api("GET", f"/projects/{pid}/nodes")}
+    new, touch, resized = [], set(), False
+    for n, spec in NODES.items():
+        if n not in have:
+            x, y = POS[n]
+            have[n] = api("POST", f"/projects/{pid}/nodes", {"name": n, "node_type": spec["node_type"], "compute_id": "local",
+                                                            "x": x, "y": y, "properties": spec.get("properties", {})})
+            new.append(n); print("added node", n)
+            continue
+        want = spec.get("properties", {}).get("adapters")
+        if want and have[n]["properties"].get("adapters") != want:   # docker adapters change only while stopped
+            api("POST", f"/projects/{pid}/nodes/{have[n]['node_id']}/stop", {})
+            have[n] = api("PUT", f"/projects/{pid}/nodes/{have[n]['node_id']}", {"properties": {"adapters": want}})
+            touch.add(n); resized = True; print(f"{n}: adapters -> {want}")
+    ids = {n: nd["node_id"] for n, nd in have.items()}
+    used = {(l["node_id"], l["adapter_number"], l["port_number"])
+            for lk in api("GET", f"/projects/{pid}/links") for l in lk["nodes"]}
+    for a, b in LINKS:
+        if (ids[a[0]], a[1], a[2]) in used or (ids[b[0]], b[1], b[2]) in used:
+            continue
+        api("POST", f"/projects/{pid}/links", {"nodes": [
+            {"node_id": ids[a[0]], "adapter_number": a[1], "port_number": a[2]},
+            {"node_id": ids[b[0]], "adapter_number": b[1], "port_number": b[2]}]})
+        print("added link", a, b)
+    for (a, b), f in FILTERS.items():
+        lk = next(lk for lk in api("GET", f"/projects/{pid}/links")
+                  if {(x["node_id"], x["adapter_number"], x["port_number"]) for x in lk["nodes"]}
+                  == {(ids[a[0]], a[1], a[2]), (ids[b[0]], b[1], b[2])})
+        if lk.get("filters") != f:
+            api("PUT", f"/projects/{pid}/links/{lk['link_id']}", {"filters": f}); print("filter", a, b, f)
+    for n in new:                       # first start fills the volumes; then write the configs (as in a fresh build)
+        api("POST", f"/projects/{pid}/nodes/{ids[n]}/start", {})
+    for n in new:
+        api("POST", f"/projects/{pid}/nodes/{ids[n]}/stop", {})
+    for n, spec in NODES.items():
+        diff = [(d, s) for d, s in spec.get("files", {}).items()
+                if n in new or node_file(pid, ids[n], d) != open(s, "rb").read()]
+        if not diff:
+            continue
+        if n not in new:
+            api("POST", f"/projects/{pid}/nodes/{ids[n]}/stop", {})
+        for d, s in diff:
+            api("POST", f"/projects/{pid}/nodes/{ids[n]}/files/{d}", raw=open(s, "rb").read())
+        touch.add(n); print(f"{n}: wrote {[d for d, _ in diff]}")
+    if resized:   # a docker node recreated with more adapters keeps its old links only on paper (Phase 9: R1's eth0-2
+        api("POST", f"/projects/{pid}/close", {})     # carried nothing); reopening rebuilds every link from the project
+        api("POST", f"/projects/{pid}/open", {})
+    api("POST", f"/projects/{pid}/nodes/start", {})   # every node, so one stopped by an interrupted run comes back
+    time.sleep(3)
+    print({nd["name"]: nd["status"] for nd in api("GET", f"/projects/{pid}/nodes")})
+    print("project", pid, "reconciled:", sorted(touch | set(new)) or "no change")
 
 def down(dry):
     p = find_project()

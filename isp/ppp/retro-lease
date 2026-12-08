@@ -1,5 +1,8 @@
 #!/bin/sh
-# /usr/local/sbin/retro-lease: socat EXEC target for the ISP1 hunt group (Phase 4, review finding 2).
+# /usr/local/sbin/retro-lease [isp1|isp2]: socat EXEC target for a hunt group (Phase 4, review finding 2).
+#   isp1 (default): RetroNet, lines 1-4 = 10.64.1.10-13, peer retro-line, local 10.64.0.1
+#   isp2 (Phase 9): BlueWave, lines 5-6 = 10.66.1.10-11, peer retro-line-isp2, local 10.66.0.1; run inside netns isp2
+#        (retro-line2.service: ip netns exec isp2 retro-lease isp2), so pppd and its ppp* interfaces live there.
 # Takes the first free subscriber address with a non-blocking flock, then exec's pppd with the lock fd (9)
 # inherited, so the kernel frees the address whenever pppd ends (EOF, auth failure, kill -9, socat crash).
 # No free address: log and exit, which drops the call before CONNECT (Phase 7 86Box patch: the modem shows BUSY).
@@ -7,19 +10,25 @@
 set -u
 D=${RETRO_LEASE_DIR:-/run/retro-isp/lease}
 PPPD=${RETRO_PPPD:-/usr/sbin/pppd}
+case "${1:-isp1}" in
+    isp1) NET=10.64; HOSTS="10 11 12 13"; FIRST=1; PEER=retro-line ;;
+    isp2) NET=10.66; HOSTS="10 11"; FIRST=5; PEER=retro-line-isp2 ;;
+    *) echo "usage: retro-lease [isp1|isp2]" >&2; exit 2 ;;
+esac
+ISP=${1:-isp1}
 mkdir -p "$D"
-for n in 10 11 12 13; do
-    exec 9>"$D/10.64.1.$n"
+for n in $HOSTS; do
+    exec 9>"$D/$NET.1.$n"
     if flock -n 9; then
-        k=$((n - 9))
-        logger -t retro-lease "line$k: lease 10.64.1.$n"   # Phase 10: the NOC log search sees every call
+        k=$((n - 10 + FIRST))
+        logger -t retro-lease "line$k: lease $NET.1.$n"   # Phase 10: the NOC log search sees every call
         L=/var/log/retro-isp/ppp-line$k.log
         { echo "line=$k off=$(stat -c %s "$L" 2>/dev/null || echo 0)" >&3; } 2>/dev/null
         exec 3>&-
-        exec "$PPPD" call retro-line "10.64.0.1:10.64.1.$n" ipparam "isp1-line$k" logfile "$L"
+        exec "$PPPD" call "$PEER" "$NET.0.1:$NET.1.$n" ipparam "$ISP-line$k" logfile "$L"
     fi
 done
 exec 9>&-
-logger -t retro-lease "all lines busy, call dropped"
+logger -t retro-lease "$ISP: all lines busy, call dropped"
 { echo "outcome=busy" >&3; } 2>/dev/null
 exit 1

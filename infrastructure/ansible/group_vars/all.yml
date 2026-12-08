@@ -26,7 +26,7 @@ service_images:
 nas_files:
   - {src: isp/ppp/peers/retro-line, dest: /etc/ppp/peers/retro-line, mode: "0644", notify: restart lines}
   - {src: local/secrets/pap-secrets, dest: /etc/ppp/pap-secrets, mode: "0600"}
-  - {src: isp/ppp/chap-secrets.radius, dest: /etc/ppp/chap-secrets, mode: "0600"}
+  - {src: local/secrets/chap-secrets-nas, dest: /etc/ppp/chap-secrets, mode: "0600"}   # Phase 9: ISP2 accounts (tools/isp2-seed.py); was isp/ppp/chap-secrets.radius
   - {src: isp/ppp/radius/radiusclient.conf, dest: /etc/ppp/radius/radiusclient.conf, mode: "0644"}
   - {src: isp/ppp/radius/port-id-map, dest: /etc/ppp/radius/port-id-map, mode: "0644"}
   - {src: local/secrets/radius-servers, dest: /etc/ppp/radius/servers, mode: "0600"}
@@ -55,6 +55,13 @@ nas_files:
   - {src: isp/nas/99-retro.conf, dest: /etc/sysctl.d/99-retro.conf, mode: "0644", notify: sysctl}
   - {src: isp/nas/nas0.interfaces, dest: /etc/network/interfaces.d/nas0, mode: "0644", notify: ifup}
   - {src: isp/nas/br-isp1-up.interfaces, dest: /etc/network/interfaces.d/br-isp1-up, mode: "0644", notify: ifup}
+  # Phase 9: ISP2 BlueWave NAS in netns isp2, number 5550150
+  - {src: isp/nas/br-isp2-up.interfaces, dest: /etc/network/interfaces.d/br-isp2-up, mode: "0644", notify: ifup}
+  - {src: isp/nas/retro-isp2-ns, dest: /usr/local/sbin/retro-isp2-ns, mode: "0755"}
+  - {src: isp/nas/nftables-isp2.conf, dest: /etc/retro-isp/nftables-isp2.conf, mode: "0644", notify: restart isp2 ns}
+  - {src: isp/ppp/systemd/retro-isp2-ns.service, dest: /etc/systemd/system/retro-isp2-ns.service, mode: "0644"}
+  - {src: isp/ppp/peers/retro-line-isp2, dest: /etc/ppp/peers/retro-line-isp2, mode: "0644", notify: restart lines}
+  - {src: isp/ppp/systemd/retro-line2.service, dest: /etc/systemd/system/retro-line2.service, mode: "0644", notify: restart lines}
   - {src: isp/services/www-test/index.html, dest: /srv/www-test/index.html, mode: "0644"}
   - {src: isp/services/www-test/led.gif, dest: /srv/www-test/led.gif, mode: "0644"}
   - {src: local/secrets/gns3_server.conf, dest: /var/lib/gns3/gns3_server.conf, mode: "0640", group: gns3, notify: restart gns3}

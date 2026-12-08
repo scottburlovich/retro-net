@@ -1,0 +1,7 @@
+# /etc/network/interfaces.d/br-isp2-up — L2 between ISP2's NAS (netns isp2, veth isp2-br) and R2 (GNS3 Cloud
+# node's TAP), Phase 9. No address here: the root namespace (ISP1) has no foot in ISP2's networks.
+auto br-isp2-up
+iface br-isp2-up inet manual
+    pre-up ip link add br-isp2-up type bridge
+    up ip link set br-isp2-up up
+    post-down ip link del br-isp2-up

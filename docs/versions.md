@@ -39,4 +39,5 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 ## Host
 - 86Box v6.0, UTM 4.5.3 (see research.md inventory)
 - 86Box dev build b11402 (7.0.0.11402, master b0d8a70): `86Box-macOS-x86_64+arm64-b11402.zip` from ci.86box.net job 86Box #11402, sha256 `145baae00bf1039355b3f70316f56ea67df7bc5592c3fba6f72476b869c7b53a` (our hash; no published checksum). Notarized, Developer ID Application: Miran Grca (824AP7LZ7M), same team as v6.0, no App Sandbox entitlement. Installed at `~/RetroLab/apps/86Box-b11402/` (Phase 3 only)
+- Phase 9: no new images or packages. T1 and R2 run `retro-r1:1`, ROOT and DNS2 `retro-dns:1`, WWW2 `retro-www:1`, SW3 the FRR digest (D16)
 - 86Box local build `86Box-local-auto` (Phase 7): b0d8a70 + `tools/modem-sound/modem_sound.patch` + `tools/modem-busy/busy.patch` (patch sha256 95d4f831…edabf), `AUTOMATION=ON`, binary sha256 cb8692f3a18a53242389d44d26712402113aa37523c2b9fa74725c0f68775792. Previous build: `86Box-local-auto-p10`.

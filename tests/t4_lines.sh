@@ -8,13 +8,14 @@ set -u
 R=/run/t4; L=/run/retro-isp/lease; P=/etc/retro-isp/t4-client.pass
 mkdir -p "$R"
 
-cred() { if [ -r "$P" ]; then echo "user t4c$1 password $(cat "$P")"; else echo "user dialtest"; fi; }
+# Phase 9: T4_USER (user prefix, default t4c) and T4_REMOTE (server name, default retronas) select BlueWave (t4b, bluewave)
+cred() { if [ -r "$P" ]; then echo "user ${T4_USER:-t4c}$1 password $(cat "$P")"; else echo "user dialtest"; fi; }
 client_up() { # $1 = index, $2 = extra pppd options (a later "password" overrides)
     i=$1; ip netns add "t4c$i" 2>/dev/null
     socat TCP:10.0.2.15:${T4_PORT:-5401} "PTY,link=$R/c$i,raw,echo=0" & echo $! > "$R/socat$i"
     for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$R/c$i" ] && break; sleep 0.2; done
     # shellcheck disable=SC2086
-    ip netns exec "t4c$i" pppd "$R/c$i" 115200 nodetach noauth $(cred "$i") remotename retronas local \
+    ip netns exec "t4c$i" pppd "$R/c$i" 115200 nodetach noauth $(cred "$i") remotename ${T4_REMOTE:-retronas} local \
         noipdefault nodefaultroute noccp nopersist maxfail 1 lcp-max-configure 30 $2 \
         logfile "$R/pppd$i.log" > /dev/null 2>&1 & echo $! > "$R/pppd$i"
 }

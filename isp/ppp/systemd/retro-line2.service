@@ -1,0 +1,16 @@
+[Unit]
+Description=ISP2 BlueWave hunt group (5550150): TCP 5411 -> netns isp2 -> retro-lease isp2 -> pppd, 2 lines (Phase 9); CDR per call
+After=network-online.target retro-isp2-ns.service
+Wants=network-online.target
+Requires=retro-isp2-ns.service
+
+[Service]
+# Listens in the root namespace (the slirp address 10.0.2.15, reached only via host 127.0.0.1:5411); each call's
+# pppd runs in netns isp2, so its ppp* interface and routes never touch ISP1's tables.
+ExecStart=/usr/bin/socat -dd -lu -lf /var/log/retro-isp/socat-line2.log TCP-LISTEN:5411,bind=10.0.2.15,fork,max-children=3,backlog=1 EXEC:"/usr/local/sbin/retro-cdr 5550150 /usr/bin/ip netns exec isp2 /usr/local/sbin/retro-lease isp2"
+LogsDirectory=retro-isp
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

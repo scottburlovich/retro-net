@@ -1,0 +1,9 @@
+; The lab's own DNS root (Phase 9, T9-05), served by ROOT 10.80.0.53. Only the two ISP zones exist under it:
+; every other name is NXDOMAIN, so nothing ever points outside the lab.
+.                 86400 IN SOA a.root.test. hostmaster.root.test. 1 1800 900 604800 86400
+.                 86400 IN NS  a.root.test.
+a.root.test.      86400 IN A   10.80.0.53
+retronet.test.    86400 IN NS  dns.retronet.test.
+dns.retronet.test. 86400 IN A  10.65.0.53
+bluewave.test.    86400 IN NS  dns.bluewave.test.
+dns.bluewave.test. 86400 IN A  10.67.0.53

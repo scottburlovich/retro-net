@@ -1,0 +1,13 @@
+[Unit]
+Description=ISP2 BlueWave NAS network namespace isp2 (Phase 9): nas0, veth to br-isp2-up, routes, nftables
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/retro-isp2-ns up
+ExecStop=/usr/local/sbin/retro-isp2-ns down
+
+[Install]
+WantedBy=multi-user.target

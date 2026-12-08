@@ -1,0 +1,19 @@
+# /etc/ppp/peers/retro-line-isp2 — ISP2 BlueWave lines 5-6 (Phase 9). pppd runs inside netns isp2 (retro-lease isp2).
+notty
+nopersist
+require-chap         # local accounts in /etc/ppp/chap-secrets for server "bluewave" (ISP1 uses RADIUS instead)
+refuse-eap
+name bluewave
+noipv6
+nodefaultroute
+noproxyarp
+ms-dns 10.67.0.53    # BlueWave DNS on its service LAN
+noccp
+asyncmap 0
+lcp-echo-interval 10
+lcp-echo-failure 3
+lcp-max-configure 30
+idle 1800
+maxconnect 14400
+debug
+# local:remote address, logfile and ipparam: set by retro-lease isp2

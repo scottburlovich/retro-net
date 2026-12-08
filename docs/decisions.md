@@ -113,3 +113,11 @@ ipparam isp1-line1
   - Inverse: put back `retro-bbs.service`'s Python EXEC (it is in the unit's comment), disable `sbbs`, and restore checkpoint `p7-final` to remove `/sbbs`.
 - Busy outcomes (busy number, full hunt group, occupied BBS node) all hang up before CONNECT. Call records come from one wrapper, `retro-cdr`, on every number.
 
+
+## D16 — Multi-ISP: one GNS3 project, per-ISP NAS namespace, Unbound root, local CHAP for ISP2 · Accepted (owner approval `phase-9-approval.md`, built in Phase 9, 2026-12-07)
+- **One shared GNS3 project.** `build-isp1.py` adds T1, ROOT, R2, SW3, DNS2, WWW2 and Cloud-NAS2 to the existing project instead of separate `build-isp2.py`/`build-transit.py` projects. Its `up` became a reconcile: it adds missing nodes and links, resizes adapters and rewrites only changed node files. It never deletes, so the RADIUS/NOC database survives. Inverse: delete the new nodes in GNS3, or restore `p7-sbbs`.
+- **No install window.** Every new node reuses an image already pinned: `retro-r1:1` (FRR 10.7.1) for T1 and R2, `retro-dns:1` (Unbound 1.26.2) for ROOT and DNS2, `retro-www:1` for WWW2, the FRR digest for SW3. The `.test` root is Unbound with an `auth-zone "."`, not NSD. It gives proper referrals and recurses for nobody (`do-not-query-address: 0.0.0.0/0`). Memory stayed at 3072 MB.
+- **Per-ISP NAS namespace.** ISP2's lines run `retro-lease isp2` inside netns `isp2` (`nas0` 10.66.0.1, pool 10.66.1.10–11, uplink veth `isp2-up` → `br-isp2-up` → R2) with its own nftables table. ISP1 stays in the root namespace. No route leaks between them except through the routers.
+- **ISP2 accounts are local CHAP** (`/etc/ppp/chap-secrets`, server `bluewave`, from `tools/isp2-seed.py`), not a second `retro-aaa`. ISP1's pppd uses the RADIUS plugin and ignores the file. ISP2 has no MAIL node.
+- **eBGP policy:** every session has explicit in and out prefix-lists that allow only the lab aggregates. FRR enforces RFC 8212 (`bgp ebgp-requires-policy`), so a peer with no out policy is sent nothing; T9-06 swaps in a temporary permit-all list instead of removing the filter.
+- **Link filter:** T1–R2 has a GNS3 delay filter of 40 ms (`FILTERS` in `build-isp1.py`, applied by the reconcile). ubridge delays each direction, so the RTT rises by about 80 ms.

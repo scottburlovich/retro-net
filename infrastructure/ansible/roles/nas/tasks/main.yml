@@ -4,7 +4,7 @@
   ansible.builtin.assert:
     that: "'CHANGE-ME' not in lookup('file', repo ~ '/' ~ item)"
     quiet: true
-  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets, local/secrets/gns3_server.conf, local/secrets/radius.env,
+  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets-nas, local/secrets/gns3_server.conf, local/secrets/radius.env,
          local/secrets/sbbs.env]
   delegate_to: localhost
   become: false
@@ -83,7 +83,7 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: [nftables, retro-www, retro-line1, retro-noisy, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer]
+  loop: [nftables, retro-www, retro-line1, retro-noisy, retro-isp2-ns, retro-line2, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer]
   ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Debian's own softflowd instance off (retro-softflowd replaces it)
