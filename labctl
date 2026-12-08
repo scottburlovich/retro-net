@@ -11,7 +11,7 @@
   labctl phonebooks                               machines/templates/phonebook.txt to every machine (old: .bak)
   labctl checkpoint NAME | restore NAME            D8: all machines stopped; restore moves live copies aside
   labctl drill r1|dns|www|radius|modems|all EVIDENCE_DIR   outage drill: Nagios alert + recovery (Phase 11.8)
-  labctl test vm-egress|t4|t7|t9|t11|t11-signup|t11-shell [--host H] [--only T]|isolation MACHINE  isolation and line tests
+  labctl test vm-egress|t4|t7|t9|t11|t11-signup|t11-shell|t11-abuse [--host H] [--only T]|isolation MACHINE  isolation and line tests
 """
 import os, plistlib, shutil, subprocess, sys, time
 
@@ -288,6 +288,10 @@ def main():
         h = opt("--host", "retrolab")
         run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t11_signup.sh {h}:/tmp/ && "
             f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t11_signup.sh' < local/secrets/signup.env", cwd=REPO)
+    elif c == "test" and rest[:1] == ["t11-abuse"]:
+        h = opt("--host", "retrolab")
+        run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t11_abuse.sh {h}:/tmp/ && "
+            f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t11_abuse.sh'", cwd=REPO)
     elif c == "test" and rest[:1] == ["t11-shell"]:
         h = opt("--host", "retrolab")
         run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t11_shell.sh {h}:/tmp/ && "

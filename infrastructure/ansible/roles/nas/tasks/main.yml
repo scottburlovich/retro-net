@@ -94,7 +94,7 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: [nftables, retro-www, retro-line1, retro-noisy, retro-isp2-ns, retro-line2, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer, retro-signup.path]
+  loop: [nftables, retro-www, retro-line1, retro-noisy, retro-isp2-ns, retro-line2, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer, retro-signup.path, retro-abuse.timer]
   ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Debian's own softflowd instance off (retro-softflowd replaces it)

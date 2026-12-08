@@ -13,4 +13,7 @@ sleep 3
 for g in retronet.announce retronet.general retronet.test; do
   grep -q "^$g " /var/lib/news/active || su news -s /bin/sh -c "/usr/lib/news/bin/ctlinnd newgroup $g y retronet"
 done
+# /var/spool/news is a persistent volume, /var/lib/news is not: after a container rebuild the active file restarts at 1
+# and new posts collide with old article files ("tradspool: could not symlink ... File exists"). Re-sync from the spool.
+su news -s /bin/sh -c '/usr/lib/news/bin/ctlinnd renumber ""'
 exec tail -F /var/log/news/news.notice

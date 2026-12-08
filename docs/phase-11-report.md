@@ -76,3 +76,16 @@ Findings:
 - **A prohibit route for the NOC LAN also blocked replies to Nagios** (host DOWN, TELNET CRITICAL). The NAS already blocks new connections towards the NOC, so the route was removed.
 - **GNS3 ran out of aux ports at 19 Docker nodes** (range 5000–5019). It was widened to 5039. Deleting a node whose container had crashed failed in ubridge with HTTP 500 and kept its port until gns3server restarted.
 - The test's first runs: the end marker matched the shell's echo of the command line, busybox `command -v` prints only its first argument, and the lynx check matched the motd.
+
+## 11.9 Abuse desk and spam — passed
+T11-9 (`labctl test t11-abuse`, `tests/t11_abuse.sh`):
+- A throwaway customer made through the signup spool dials in on scripted client t4c2. From the subscriber's netns it posts 2 ordinary and 3 "MAKE MONEY FAST" articles to news.retronet.test.
+- `retro-abuse --complain` mails 3 complaints to abuse@, quoting each article's headers.
+- Within 65 s `retro-abuse.timer` had made 3 open NOC tickets, each linked to that customer (posting-host 10.64.1.10 → radacct → account), and drained the abuse@ inbox. The note quotes the article headers.
+- The test deletes its tickets and customer afterwards. Evidence: `T11-9-20261208/` (run 2 after the UTC fix below). Decision: D20.
+
+Findings:
+- **News posts were silently lost.** nnrpd answered 240, but innd refused to store the article ("tradspool: could not symlink … File exists"), and nnrpd left it in `incoming/`. `/var/spool/news` is a persistent volume but `/var/lib/news` (the active file) is not, so after the NEWS container was recreated the article counters restarted at 1 and collided with old files. Fixed in place with `ctlinnd renumber ""` and `rnews -U`. The image's start script now renumbers at every start (retro-news:1 rebuilt offline; the running container keeps the old script until it is recreated).
+- INN writes Date `-0000`, which Python reads as a time with no zone. It is now taken as UTC, so the radacct lookup doesn't depend on the DB's timezone.
+- Python 3.13 dropped `nntplib`; `retro-abuse` speaks the few NNTP commands it needs itself.
+- Trial tickets #1–#3 (complaints about posts made from the NAS itself, so not linked to a customer) were left in the NOC as records.

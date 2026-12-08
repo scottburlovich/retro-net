@@ -73,6 +73,10 @@ nas_files:
   - {src: isp/ppp/retro-signup, dest: /usr/local/sbin/retro-signup, mode: "0755"}
   - {src: isp/ppp/systemd/retro-signup.service, dest: /etc/systemd/system/retro-signup.service, mode: "0644"}
   - {src: isp/ppp/systemd/retro-signup.path, dest: /etc/systemd/system/retro-signup.path, mode: "0644"}
+  # Phase 11.9: abuse desk (abuse@ mail -> NOC tickets; synthetic spam, complaints and Usenet chatter)
+  - {src: isp/ppp/retro-abuse, dest: /usr/local/sbin/retro-abuse, mode: "0755"}
+  - {src: isp/ppp/systemd/retro-abuse.service, dest: /etc/systemd/system/retro-abuse.service, mode: "0644"}
+  - {src: isp/ppp/systemd/retro-abuse.timer, dest: /etc/systemd/system/retro-abuse.timer, mode: "0644"}
   - {src: local/secrets/gns3_server.conf, dest: /var/lib/gns3/gns3_server.conf, mode: "0640", group: gns3, notify: restart gns3}
   - {src: isp/gns3/gns3server.service, dest: /etc/systemd/system/gns3server.service, mode: "0644", notify: restart gns3}
   # Phase 10: NOC management LAN, snmpd extends, kick/provision, syslog and flow export

@@ -1,0 +1,167 @@
+#!/usr/bin/python3 -I
+"""/usr/local/sbin/retro-abuse (Phase 11.9): the abuse desk, all synthetic and inside the lab.
+  retro-abuse [--dry-run]   (root, retro-abuse.timer every minute) mail to abuse@retronet.test lands in root's Maildir in
+                            the MAIL container; each new message becomes an open NOC ticket (noc_ticket + noc_ticketnote).
+                            A posting-host IP quoted in the complaint is resolved through radacct to the customer who had
+                            that address at the quoted Date, and the ticket is linked to them. Then the message moves to cur/.
+  retro-abuse --spam N      post N "make money fast" articles to news.retronet.test (run it as a subscriber:
+                            ip netns exec t4cN retro-abuse --spam 3)
+  retro-abuse --chatter N   post N ordinary articles to retronet.general (background Usenet traffic)
+  retro-abuse --complain    a synthetic reader at BlueWave mails abuse@ once per spam article on retronet.general,
+                            quoting its headers (state: /var/lib/retro-abuse/complained)
+  retro-abuse --self-test
+shortcut: a crash between the ticket insert and the move to cur/ files that complaint twice; fine for a lab desk."""
+import datetime, email, email.policy, email.utils, os, random, re, smtplib, socket, subprocess, sys, time
+
+NEWS, MAIL_IP, GROUP = ("10.65.0.119", 119), "10.65.0.25", "retronet.general"
+MARK = "MAKE MONEY FAST"
+STATE = "/var/lib/retro-abuse/complained"
+MD = "/root/Maildir"
+
+def q(v):
+    return "'" + str(v).replace("'", "''") + "'"
+
+def docker(name):
+    c = subprocess.run(["docker", "ps", "-q", "--filter", f"name=^GNS3\\.{name}\\."], capture_output=True, text=True).stdout.split()
+    if not c:
+        sys.exit(f"retro-abuse: no {name} container")
+    return c[0]
+
+def psql(text):
+    p = subprocess.run(["docker", "exec", "-i", docker("DB"), "su", "postgres", "-s", "/bin/sh", "-c",
+                        "psql -d radius -Atq -v ON_ERROR_STOP=1"], input=text, capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(p.stderr.strip())
+    return p.stdout.strip()
+
+# --- NNTP (nntplib left the standard library in Python 3.13) ---
+class NNTP:
+    def __init__(self):
+        self.s = socket.create_connection(NEWS, 15); self.f = self.s.makefile("rb"); self.line()
+    def line(self):
+        return self.f.readline().decode("latin-1").rstrip("\r\n")
+    def cmd(self, c, multi=False):
+        self.s.sendall(c.encode() + b"\r\n"); r = self.line()
+        if not multi or not r.startswith(("2",)):
+            return r, []
+        out = []
+        while (l := self.line()) != ".":
+            out.append(l[1:] if l.startswith("..") else l)
+        return r, out
+    def post(self, art):
+        r, _ = self.cmd("POST")
+        if not r.startswith("340"):
+            raise RuntimeError(r)
+        self.s.sendall(stuff(art)); r = self.line()
+        if not r.startswith("240"):
+            raise RuntimeError(r)
+
+def stuff(art):
+    body = "\r\n".join("." + l if l.startswith(".") else l for l in art.split("\n"))
+    return body.encode() + b"\r\n.\r\n"
+
+def article(frm, groups, subj, body):
+    return f"From: {frm}\nNewsgroups: {groups}\nSubject: {subj}\n\n{body}"
+
+def spam(n):
+    s = NNTP()
+    for i in range(n):
+        s.post(article("Rich Quick <richquick@retronet.test>", f"{GROUP},local.general,retronet.test",
+                       f"{MARK} - ${random.randint(5, 50)},000 in 30 days!!! ({i + 1})",
+                       "Dear friend, send $5 to each of the five names below and add your own...\n"
+                       "THIS IS LEGAL!!! (synthetic lab spam, Phase 11.9)"))
+    s.cmd("QUIT"); print(f"posted {n} spam articles")
+
+def chatter(n):
+    topics = [("Best 56k modem for Win98?", "Anyone tried the Diamond SupraExpress? x2 or K56flex?"),
+              ("Netscape 4.7 vs IE5", "Which one renders the RetroNet portal better?"),
+              ("mIRC scripts", "Looking for a good away script, any tips?"),
+              ("Y2K ready?", "Has anyone patched their BIOS yet?")]
+    s = NNTP()
+    for i in range(n):
+        subj, body = random.choice(topics)
+        s.post(article(f"Lab User {i + 1} <user{i + 1}@retronet.test>", GROUP, subj, body + "\n-- \nposted by retro-abuse --chatter"))
+    s.cmd("QUIT"); print(f"posted {n} articles to {GROUP}")
+
+def complain():
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    done = set(open(STATE).read().split()) if os.path.exists(STATE) else set()
+    s = NNTP(); r, _ = s.cmd(f"GROUP {GROUP}"); _, cnt, first, last, _ = r.split()
+    sent = 0
+    for n in range(int(first), int(last) + 1):
+        r, head = s.cmd(f"HEAD {n}", multi=True)
+        h = email.message_from_string("\n".join(head) + "\n\n")
+        mid = h.get("Message-ID", "")
+        if MARK not in h.get("Subject", "") or not mid or mid in done:
+            continue
+        msg = email.message.EmailMessage()
+        msg["From"] = "Pat Reader <pat@bluewave.test>"; msg["To"] = "abuse@retronet.test"
+        msg["Subject"] = f"Spam from your network: {h['Subject']}"[:110]
+        msg["Date"] = email.utils.formatdate(); msg["Message-ID"] = email.utils.make_msgid(domain="bluewave.test")
+        msg.set_content("Your customer is spamming Usenet. Please deal with it. Headers follow:\n\n" + "\n".join(head))
+        with smtplib.SMTP(MAIL_IP, 25, timeout=15) as m:
+            m.send_message(msg)
+        with open(STATE, "a") as f:
+            f.write(mid + "\n")
+        sent += 1
+    s.cmd("QUIT"); print(f"mailed {sent} complaints to abuse@retronet.test")
+
+# --- abuse@ mailbox -> tickets ---
+def evidence(body, fallback):
+    """(ip, iso time) of the offending post quoted in a complaint, or (None, fallback)."""
+    m = re.search(r'posting-host="?(10\.6[45]\.\d{1,3}\.\d{1,3})', body) or re.search(r"NNTP-Posting-Host:\s*(10\.6[45]\.\d{1,3}\.\d{1,3})", body)
+    d = re.search(r"^Date:\s*(.+)$", body, re.M)
+    try:
+        t = email.utils.parsedate_to_datetime(d.group(1)) if d else None
+        when = (t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)).isoformat() if t else fallback  # INN writes -0000 = UTC
+    except (TypeError, ValueError):
+        when = fallback
+    return (m.group(1) if m else None), when
+
+def who(ip, when):
+    if not ip:
+        return None
+    return psql(f"SELECT r.username FROM radacct r WHERE r.framedipaddress = {q(ip)} AND r.acctstarttime <= {q(when)}::timestamptz "
+                f"AND (r.acctstoptime IS NULL OR r.acctstoptime >= {q(when)}::timestamptz) ORDER BY r.acctstarttime DESC LIMIT 1;\n") or None
+
+def process(dry):
+    mc = docker("MAIL")
+    names = subprocess.run(["docker", "exec", mc, "ls", f"{MD}/new"], capture_output=True, text=True).stdout.split()
+    for name in names:
+        if not re.fullmatch(r"[A-Za-z0-9._,:=-]+", name):
+            continue
+        raw = subprocess.run(["docker", "exec", mc, "cat", f"{MD}/new/{name}"], capture_output=True).stdout
+        m = email.message_from_bytes(raw, policy=email.policy.default)
+        part = m.get_body(("plain",)); body = part.get_content() if part else ""
+        sent = m.get("Date"); fallback = email.utils.parsedate_to_datetime(sent).isoformat() if sent else time.strftime("%FT%T%z")
+        ip, when = evidence(body, fallback)
+        user = who(ip, when)
+        subj = ("abuse: " + str(m.get("Subject", "(no subject)")))[:120]
+        note = f"From: {m.get('From')}\nResolved: {ip or 'no posting-host'} at {when} -> {user or 'no customer'}\n\n{body}"[:20000]
+        if dry:
+            print(f"would ticket {subj!r} for {user or 'nobody'} ({ip})"); continue
+        cust = f"(SELECT customer_id FROM noc_account WHERE username = {q(user)})" if user else "NULL"
+        psql(f"BEGIN;\nWITH t AS (INSERT INTO noc_ticket (customer_id, subject, status, created, updated) "
+             f"VALUES ({cust}, {q(subj)}, 'open', now(), now()) RETURNING id)\n"
+             f"INSERT INTO noc_ticketnote (ticket_id, text, created) SELECT id, {q(note)}, now() FROM t;\nCOMMIT;\n")
+        subprocess.run(["docker", "exec", mc, "mv", f"{MD}/new/{name}", f"{MD}/cur/{name}:2,S"], check=True)
+        subprocess.run(["logger", "-t", "retro-abuse", f"ticket {subj!r} customer {user or '-'} ({ip or '-'})"])
+
+def self_test():
+    sample = 'Headers follow:\n\nDate: Tue, 08 Dec 2026 10:00:00 +0000\nInjection-Info: news.retronet.test; posting-host="10.64.1.11";\n'
+    assert evidence(sample, "x") == ("10.64.1.11", "2026-12-08T10:00:00+00:00"), evidence(sample, "x")
+    assert evidence("Date: Tue, 8 Dec 2026 07:27:13 -0000 (UTC)", "x")[1] == "2026-12-08T07:27:13+00:00"
+    assert evidence("no headers", "x") == (None, "x")
+    assert evidence("NNTP-Posting-Host: 8.8.8.8", "x")[0] is None  # only lab addresses
+    assert q("O'Brien") == "'O''Brien'"
+    assert stuff("a\n.b") == b"a\r\n..b\r\n.\r\n"
+    print("retro-abuse self-test ok")
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if "--self-test" in a: self_test()
+    elif "--spam" in a: spam(int(a[a.index("--spam") + 1]))
+    elif "--chatter" in a: chatter(int(a[a.index("--chatter") + 1]))
+    elif "--complain" in a: complain()
+    elif not a or a == ["--dry-run"]: process("--dry-run" in a)
+    else: sys.exit(__doc__)

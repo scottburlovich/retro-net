@@ -146,3 +146,9 @@ ipparam isp1-line1
 - Nagios: host `shell` + service TELNET; the NAS lets the NOC reach tcp/23 on the service LAN.
 - The GNS3 console/aux range grew from 5000–5019 to 5000–5039: every Docker node takes an aux port, and the 19th node found none. Consoles are off and only 5000–5009 are forwarded, so nothing new is reachable from the host.
 - Inverse: delete the SHELL node in GNS3; remove the provisioning block, the Nagios host and the nftables port.
+
+## D20 — Phase 11.9 abuse desk · Accepted (owner: "All phases including 11's additional ideas approved"; built 2026-12-08)
+- Mail to `abuse@retronet.test` already ended in root's Maildir in the MAIL container (alias abuse → postmaster → root). `retro-abuse` (NAS, root, timer every minute) reads `new/`, makes one open NOC ticket with a note per message, then moves the message to `cur/`. No image change and no new listener.
+- Linking: a posting-host IP in the complaint (INN's `Injection-Info`, only 10.64/10.65 addresses) and its Date are looked up in radacct; the account that held that address then gives the ticket's customer.
+- Generators, all synthetic and on demand (no timer, so the news spool doesn't grow forever): `--spam N` (run inside a subscriber's netns), `--chatter N` (ordinary Usenet traffic), `--complain` (a made-up BlueWave reader mails abuse@ once per spam article).
+- Inverse: disable `retro-abuse.timer` and remove the script; tickets stay as records.
