@@ -1,6 +1,6 @@
 # Period Linux dial-up subscribers (Phase 11.5)
 
-Two desktops dial RetroNet like any other subscriber: Slackware 7.1 with KDE 1.1.2, and Debian 2.2r0 "potato" with GNOME 1.0 and Enlightenment 0.16.3. Red Hat 6.2 is blocked: the owner's ISO is the DEC Alpha build (D22).
+Three desktops dial RetroNet like any other subscriber: Slackware 7.1 with KDE 1.1.2, Debian 2.2r0 "potato" with GNOME 1.0 and Enlightenment 0.16.3, and Red Hat 6.2 "Zoot" with KDE 1.1.2 (D22).
 
 Hardware (`machines/templates/linux-dialup.cfg.tmpl`): tx97, Pentium MMX 233, 64 MB, S3 Trio64V+, SB16, PS/2 mouse, 2 GB IDE disk, ATAPI CD on hdc. The modem is on COM2 (`/dev/ttyS1`, 115200). COM1 is the automation port: guest commands write to `/dev/ttyS0`, and the host reads that output.
 
@@ -35,10 +35,16 @@ Owner folder `../retro-net-media/linux/`; hashes are in `docs/versions.md`.
   - Swap discs when apt asks. The first apt pass leaves about 10 GNOME packages unconfigured (dependency order); answer Yes to base-config's retry, then check that `dpkg --audit` is empty.
 - The console blanks after 10 idle minutes, so press Shift before screenshots. Ctrl+Alt+F1 from X needs the keys held with emulator steps between them (`key down` 0x1d, 0x38, 0x3b, each followed by `step 200 paced`).
 
-## Setup (both)
+## Red Hat 6.2
+- Media: the owner's `red-hat-linux-6.2-cd1.iso` (install; CD2 is sources, CD3 docs). The BIOS has no CD-first order, so boot CD1's `images/boot.img` (extracted to `linux/redhat-6.2/images/`) with A,C.
+- At `boot:` type `text`. English, us keyboard, local CD-ROM, **Install KDE Workstation**, Initialize the blank disk, automatic partitioning, hostname `rh62.retronet.test`. F12 moves to the next screen: in the hostname box Tab lands on Back.
+- Mouse: Generic 3 Button PS/2 (detected). US/Eastern, hardware clock not GMT. Root password from `GUEST_ROOT_PASS`, no user. X probe: S3 Trio64, S3 server. No boot disk. Xconfigurator: Custom monitor, 800x600 @ 60 Hz range, 50-90 vertical, default mode, skip the X test. Eject the floppy, reboot to a console login.
+- Red Hat's XFree86 checks console ownership through PAM (`/etc/pam.d/xserver`), so start X from a console login as dial (Alt+F2), not with `su` from root's shell. The desktop needs `~dial/.xinitrc` = `exec startkde`.
+
+## Setup (all)
 `cd load 0 ~/RetroLab/build/<name>-setup`, then as root: `mount -t iso9660 -o ro /dev/hdc /mnt/floppy && sh /mnt/floppy/setup.sh` (prints `RETRO-LINUX-SETUP-OK`). In the installed Slackware, floppy reads time out, so the setup folder goes on the virtual CD. The script:
 - saves `*.pre-retro` copies;
-- writes XF86Config. Slackware links `X` to the setuid `XF86_S3`; Debian's own setuid wrapper (`/etc/X11/Xserver`) is left alone;
+- writes XF86Config. Slackware links `X` to the setuid `XF86_S3`; Debian's setuid wrapper (`/etc/X11/Xserver`) and Red Hat's `/etc/X11/X` link are left alone;
 - writes `/etc/ppp/peers/retronet`, the chat script, chap-secrets and resolv.conf;
 - installs `/usr/local/bin/dialup` and `hangup`;
 - creates `dial` in the uucp, dialout and dip groups that exist on that distribution.
@@ -52,4 +58,5 @@ Run the guest at wall-clock speed (`step N paced`), or the NAS's LCP echo drops 
 3. Desktop as `dial`:
    - Slackware: `startx` with `/usr/X11R6/bin` on PATH, then `kfmclient openURL http://www.retronet.test/`. Netscape is installed but not used: Communicator 4.x asks for licence acceptance on first start, and the lab doesn't accept licences on the owner's behalf (not checked on this install).
    - Debian: `~/.xsession` = `exec gnome-session`, `startx`, then gnome-terminal running lynx.
+   - Red Hat: console login as dial, `startx`, then `kfmclient openURL http://www.retronet.test/` (DISPLAY :0).
 4. `hangup` → the NAS CDR shows `connected` for the dialtest account.

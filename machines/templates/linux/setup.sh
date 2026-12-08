@@ -8,8 +8,8 @@ for f in /etc/X11/XF86Config /etc/XF86Config /etc/resolv.conf /etc/ppp/chap-secr
 done
 if [ -d /etc/X11 ]; then tr -d '\r' < $F/xf86conf > /etc/X11/XF86Config; ln -sf /etc/X11/XF86Config /etc/XF86Config
 else tr -d '\r' < $F/xf86conf > /etc/XF86Config; fi
-# Debian's X is a setuid wrapper that reads /etc/X11/Xserver; Slackware links X to the server itself
-[ ! -f /etc/X11/Xserver ] && [ -x /usr/X11R6/bin/XF86_S3 ] && ln -sf /usr/X11R6/bin/XF86_S3 /usr/X11R6/bin/X && chmod 4711 /usr/X11R6/bin/XF86_S3 || true  # 3.3.6 servers ran setuid root
+# Debian's X is a setuid wrapper (/etc/X11/Xserver), Red Hat's points at /etc/X11/X; only Slackware links X to the server itself
+[ ! -f /etc/X11/Xserver ] && [ ! -L /etc/X11/X ] && [ -x /usr/X11R6/bin/XF86_S3 ] && ln -sf /usr/X11R6/bin/XF86_S3 /usr/X11R6/bin/X && chmod 4711 /usr/X11R6/bin/XF86_S3 || true  # 3.3.6 servers ran setuid root
 mkdir -p /etc/ppp/peers
 tr -d '\r' < $F/peer > /etc/ppp/peers/retronet
 tr -d '\r' < $F/chat > /etc/ppp/chat-retronet
