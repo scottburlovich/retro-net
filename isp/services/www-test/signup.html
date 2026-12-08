@@ -1,0 +1,28 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<HTML>
+<HEAD><TITLE>RetroNet Online Signup</TITLE></HEAD>
+<BODY BGCOLOR="#FFFFFF" TEXT="#000000" LINK="#0000CC">
+<CENTER>
+<H1><FONT COLOR="#000080">Join RetroNet!</FONT></H1>
+<P><I>Your on-ramp to the Information Superhighway</I></P>
+<HR WIDTH="60%">
+</CENTER>
+<P>Fill in the form below. Your account is ready in about a minute: then hang up and dial
+<B>555-0142</B> with your new user name and password.</P>
+<FORM METHOD="POST" ACTION="/cgi-bin/signup">
+<TABLE BORDER="0" CELLPADDING="4">
+<TR><TD>Your name:</TD><TD><INPUT NAME="name" SIZE="30" MAXLENGTH="60"></TD></TR>
+<TR><TD>Street address:</TD><TD><INPUT NAME="address" SIZE="40" MAXLENGTH="100"></TD></TR>
+<TR><TD>Phone (312-555-01xx):</TD><TD><INPUT NAME="phone" SIZE="12" MAXLENGTH="12"></TD></TR>
+<TR><TD>User name:</TD><TD><INPUT NAME="username" SIZE="16" MAXLENGTH="16"> <FONT SIZE="2">(a-z, 0-9; starts with a letter)</FONT></TD></TR>
+<TR><TD>Password:</TD><TD><INPUT TYPE="password" NAME="password" SIZE="16" MAXLENGTH="16"> <FONT SIZE="2">(6-16 letters and digits)</FONT></TD></TR>
+<TR><TD>Plan:</TD><TD>
+<INPUT TYPE="radio" NAME="plan" VALUE="hobbyist" CHECKED> Hobbyist: $9.95/month, 20 hours, then $1.50/hour<BR>
+<INPUT TYPE="radio" NAME="plan" VALUE="unlimited"> Unlimited: $19.95/month</TD></TR>
+</TABLE>
+<P><INPUT TYPE="submit" VALUE="Sign me up!"></P>
+</FORM>
+<HR>
+<ADDRESS>RetroNet signup server &middot; no credit card needed in the lab</ADDRESS>
+</BODY>
+</HTML>

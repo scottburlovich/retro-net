@@ -48,8 +48,11 @@ def line1():
 
 def radius():
     e = env("radius.env"); p = env("noc.env")
-    r = subprocess.run(["radtest", "-t", "pap", "nocprobe", p["PROBE_PASS"], "10.65.1.12", "0", e["RADIUS_SECRET"]],
-                       capture_output=True, text=True, timeout=15)
+    try:
+        r = subprocess.run(["radtest", "-t", "pap", "nocprobe", p["PROBE_PASS"], "10.65.1.12", "0", e["RADIUS_SECRET"]],
+                           capture_output=True, text=True, timeout=15)
+    except subprocess.TimeoutExpired:  # server down: radtest retries past 15 s (an uncaught timeout exited 1 = WARNING; drill T11-8)
+        done(2, "no reply from 10.65.1.12 in 15 s")
     done(0 if "Access-Accept" in r.stdout else 2, "Access-Accept for nocprobe" if "Access-Accept" in r.stdout else
          (r.stdout.strip().splitlines() or ["no reply"])[-1])
 

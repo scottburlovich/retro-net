@@ -129,3 +129,12 @@ ipparam isp1-line1
 - The queue is 10 s of line rate. V.42 flow control never dropped data, so dial-up queued instead (the familiar lag). A 2–9 packet queue lost a third of an upload to slow-start overshoot.
 - Cleanup: ip-down deletes the ifb. After `kill -9` (no ip-down), `retro-cdr` deletes `ifb-l<line>` when the call ends, and the next call on that line replaces a stale one.
 - Inverse: remove `plugin radattr.so`, the two hooks and the Filter-Id rows; retro-cdr's delete is then a no-op.
+
+## D18 — Phase 11.8 drills and 11.2 online signup · Accepted (owner: "All phases including 11's additional ideas approved"; built 2026-12-08)
+- **Drills** (`labctl drill NAME|all EVIDENCE`, `tools/drill.py`): r1, dns, www, radius (stop the GNS3 node) and modems (scripted clients hold all 4 lines). Pass = a HARD Nagios alert within 180 s, the outage felt by a scripted subscriber (page, lookup, auth failure or BUSY), then Nagios OK and the subscriber served within 300 s of the fix. A noisy-line drill is not included: Nagios doesn't watch line quality, and T7-05 already covers the noisy number.
+- **Online signup** (number 5550144): the phonebook maps it to the existing hunt group (5401), so there's no new port, forward or sandbox change. The CDR records it as 5550142.
+  - The guest is user `signup` (synthetic password in `local/secrets/signup.env`, made by `tools/radius-seed.py`), plan `signup`: Filter-Id `signup`, 15-minute session, 5-minute idle.
+  - `retro-shape` puts the guest's address in nft set `signup_guests`. The forward chain drops it, so the guest reaches only the NAS's own page on 10.64.0.1:80. The set entry is deleted at ip-down and by `retro-cdr` at the end of the call, and has a 20-minute timeout as a backstop.
+  - The form is `/signup.html` with `cgi-bin/signup`, run as www-data (busybox httpd now drops to www-data). It validates the fields and drops a request into `/var/spool/retro-signup`. It never touches the database.
+  - `retro-signup` (root, a systemd path unit) checks the request again and, in one transaction, creates the NOC customer, the account (mailbox + web space), the RADIUS password and plan, and a provisioning job. It allows at most 10 signups an hour.
+  - Inverse: remove the `signup` rows from plans.sql and the seed, disable `retro-signup.path`, and drop the set and its rule.

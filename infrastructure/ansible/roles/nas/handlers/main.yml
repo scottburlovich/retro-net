@@ -30,3 +30,5 @@
 - name: restart isp2 ns
   ansible.builtin.shell: /usr/local/sbin/retro-isp2-ns up   # re-applies the namespace ruleset (idempotent)
   ignore_errors: "{{ ansible_check_mode }}"
+- name: restart www
+  ansible.builtin.systemd_service: {name: retro-www, state: restarted, daemon_reload: true}

@@ -48,6 +48,9 @@ def main():
         rc = child.wait()
         if info.get("line"):  # Phase 11.1: retro-shape's upload ifb (no ip-down after kill -9); absent = no-op
             subprocess.run(["ip", "link", "del", f"ifb-l{info['line']}"], stderr=subprocess.DEVNULL, check=False)
+            if info["line"] in ("1", "2", "3", "4"):  # Phase 11.2: free the ISP1 lease address from the signup guest set
+                subprocess.run(["nft", "delete", "element", "inet", "retro", "signup_guests",
+                                f"{{ 10.64.1.{9 + int(info['line'])} }}"], stderr=subprocess.DEVNULL, check=False)
     user, outcome = ppp_result(info) if "line" in info else (None, None)
     outcome = info.get("outcome") or outcome or ("busy" if cmd == ["--busy"] else
                                                   "connected" if info.get("user") else "dropped")

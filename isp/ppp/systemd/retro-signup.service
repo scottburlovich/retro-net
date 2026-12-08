@@ -1,0 +1,7 @@
+[Unit]
+Description=Retro ISP: create accounts from online signup requests (Phase 11.2)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/retro-signup

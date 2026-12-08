@@ -5,6 +5,8 @@
 #   v90: 48000 bit/s down, 31200 up      v34: 33600 both ways      none or unknown: unshaped
 # Down = tbf on pppN egress. Up = pppN ingress mirred to ifb-l<line>, tbf there. ifb is named per line, so a stale
 # one (pppd killed -9: no ip-down) is replaced by the next call on that line; retro-cdr also deletes it at hang-up.
+# Phase 11.2: Filter-Id signup (the online-signup guest) puts the caller's address in nft set signup_guests (forward
+# drop; the guest reaches only the NAS signup page); every other call takes its address out of the set.
 # Args: iface tty speed local remote ipparam.  Inverse: remove both links; retro-cdr's cleanup is a no-op without them.
 # Self-test: retro-shape --self-test
 set -u
@@ -15,11 +17,14 @@ if [ "${1:-}" = --self-test ]; then
 fi
 IF=$1; case "${6:-}" in isp1-line*) K=${6#isp1-line} ;; *) exit 0 ;; esac   # NAS-side ISP1 calls only
 IFB=ifb-l$K
+guest() { nft "$1" element inet retro signup_guests "{ $2 }" 2>/dev/null; }
 case "$0" in
-    *ip-down*) ip link del "$IFB" 2>/dev/null; exit 0 ;;   # pppN and its qdiscs vanish with the interface
+    *ip-down*) ip link del "$IFB" 2>/dev/null; guest delete "$5"; exit 0 ;;   # pppN and its qdiscs vanish with the interface
 esac
 ip link del "$IFB" 2>/dev/null   # stale from a killed call on this line
 P=$(awk '$1=="Filter-Id"{print $2}' "/var/run/radattr.$IF" 2>/dev/null)
+if [ "$P" = signup ]; then guest add "$5"; logger -t retro-shape "$IF line$K: signup guest $5"; exit 0; fi
+guest delete "$5"
 set -- $(profile "$P")
 [ $# = 2 ] || { logger -t retro-shape "$IF line$K: profile '${P}' unshaped"; exit 0; }
 modprobe ifb numifbs=0 2>/dev/null

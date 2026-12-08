@@ -3,7 +3,8 @@ Description=Retro ISP Phase 1 test page on 10.64.0.1:80 (HTTP only)
 After=network-online.target
 
 [Service]
-ExecStart=/bin/busybox httpd -f -vv -p 10.64.0.1:80 -h /srv/www-test
+# -u: drop to www-data after binding (Phase 11.2: cgi-bin/signup runs as the server user)
+ExecStart=/bin/busybox httpd -f -vv -u www-data:www-data -p 10.64.0.1:80 -h /srv/www-test
 Restart=on-failure
 RestartSec=2
 

@@ -16,3 +16,33 @@ Findings:
 - **Queue size matters more than rate.** With a 400 ms or 3 s tbf queue (2–9 packets), TCP slow start overshot and resent 18–28 of 50 upload segments. A 10 s queue, like real modem and NAS buffering, cut that to 1–2.
 - **The NAS play's looped `notify` fired every handler** in `nas_files` (it restarted GNS3 and the isp2 netns for a peer-file edit). This is the Phase 9 finding. Fixed: the copy task registers its results, and one follow-up task notifies only the handlers of the files that changed. A second run changed=0 with no handlers.
 - Win98 subscriber `dialtest` is on `unlimited`, so its calls are now v90-shaped.
+
+## 11.8 Outage drills — passed
+| Drill | Break | Alert (HARD) | Subscriber saw | Recovery after the fix |
+|---|---|---|---|---|
+| T11-8-r1 | stop R1 | host r1 DOWN after 115 s | home page fails | Nagios OK 57 s, page at once |
+| T11-8-dns | stop DNS | dns/DNS CRITICAL after 78 s | lookup fails | OK 57 s, lookup at once |
+| T11-8-www | stop WWW | www/HTTP CRITICAL after 120 s | home page fails | OK 51 s, page at once |
+| T11-8-radius | stop AAA | aaa/RADIUS CRITICAL after 52 s | a new call fails auth (CDR auth_fail) | OK 16 s, a call connects 9 s later |
+| T11-8-modems | hold 4 lines | nas/Modem lines WARNING after 84 s | 5th call BUSY (CDR busy) | OK 5 s, a call connects 9 s later |
+
+Runner: `labctl drill all EVIDENCE_DIR` (`tools/drill.py`, reusing `tests/t10.py`'s GNS3 and Nagios helpers; `--dry-run` prints the plan). Decision: D18.
+
+Findings:
+- **The RADIUS check reported WARNING, not CRITICAL, when AAA was down.** `radtest` retries past the plugin's 15 s timeout, and the uncaught `TimeoutExpired` exited 1. `retro-check radius` now reports CRITICAL "no reply". This was a Phase 10 bug that only a real outage could show.
+- The first run's HTTP baseline counted matching lines (6) where it expected 1; the check now looks for the title.
+
+## 11.2 Online signup (5550144) — passed
+T11-2, in one scripted run (`labctl test t11-signup`, `tests/t11_signup.sh`; the guest password arrives on stdin):
+- **Guest restricted:** user `signup` gets 10.64.1.10, which goes into `signup_guests`. `/signup.html` loads; www.retronet.test doesn't, and the `guest_drop` counter rises.
+- **Bad input refused** (HTTP 400/409), and no customer is created: a quote in the name, plan `lab`, the reserved name `signup`, a duplicate user name.
+- **Good signup:** the hobbyist plan answers "Welcome to RetroNet!". The NOC tables hold the customer and account, with mailbox and web space on.
+- **Hang-up:** the guest address leaves the set.
+- **New customer:** dials in on its new account and gets Filter-Id `v34` (hobbyist). It is not in the guest set, loads www.retronet.test, and `~user` is provisioned within the minute.
+- **`kill -9` of a guest call:** `retro-cdr` takes the address out of the set.
+- The test removes its customer afterwards. The CDR and syslog keep the calls.
+
+Notes:
+- The first run failed on a test bug: its base form already carried `plan=hobbyist`, and the CGI takes the first value, so the "plan lab" request was a valid signup.
+- **Not tested:** a Win98 IE signup through the 86Box modem. Every machine's phonebook now has 5550144 (`labctl phonebooks`).
+- shortcut: reloading nftables empties `signup_guests`, so a guest already online during a NAS play keeps full access until they hang up (at most 15 minutes).

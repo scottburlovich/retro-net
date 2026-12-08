@@ -35,6 +35,9 @@
   changed_when: nas_notify | length > 0
   notify: "{{ nas_notify }}"
 
+- name: Signup spool (Phase 11.2; the CGI as www-data writes requests, retro-signup as root answers)
+  ansible.builtin.file: {path: /var/spool/retro-signup, state: directory, owner: www-data, group: www-data, mode: "0700"}
+
 - name: T1-10 transparency file (bytes 0..255 x256)
   ansible.builtin.shell: python3 -I -c 'import sys; sys.stdout.buffer.write(bytes(range(256))*256)' > /srv/www-test/allbytes.dat
   args: {creates: /srv/www-test/allbytes.dat}
@@ -91,7 +94,7 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: [nftables, retro-www, retro-line1, retro-noisy, retro-isp2-ns, retro-line2, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer]
+  loop: [nftables, retro-www, retro-line1, retro-noisy, retro-isp2-ns, retro-line2, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer, retro-signup.path]
   ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Debian's own softflowd instance off (retro-softflowd replaces it)

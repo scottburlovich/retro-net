@@ -1,0 +1,91 @@
+#!/usr/bin/python3 -I
+"""/usr/local/sbin/retro-signup (Phase 11.2; root, from retro-signup.path when a *.req lands in /var/spool/retro-signup).
+Each request (written by the signup CGI as www-data) becomes, in one transaction in retro-db: a noc_customer, its
+noc_account (mailbox + web space on), the RADIUS password and plan, and a provisioning job (retro-provision makes the
+~user page and FTP login within a minute). Answers in <id>.done: {"ok": true} or {"ok": false, "error": "..."}.
+The CGI validated the fields; they are validated again here and quoted, because the spool is the trust boundary.
+shortcut: at most 10 signups per hour across the ISP (anti-abuse); raise LIMIT if a demo needs more.
+Usage: retro-signup [--dry-run]     Self-test: retro-signup --self-test"""
+import glob, json, os, re, subprocess, sys
+
+SPOOL = os.environ.get("RETRO_SIGNUP_SPOOL", "/var/spool/retro-signup")
+LIMIT = 10
+RULES = {"name": r"[A-Za-z][A-Za-z .,-]{1,59}", "address": r"[A-Za-z0-9][A-Za-z0-9 .,#-]{3,99}",
+         "phone": r"\d{3}-555-01\d\d", "username": r"[a-z][a-z0-9]{2,15}", "password": r"[A-Za-z0-9]{6,16}",
+         "plan": r"hobbyist|unlimited"}
+RESERVED = {"signup", "root", "admin", "abuse", "postmaster", "noc", "nocprobe", "news", "www", "ftp", "mail"}
+
+def q(v):
+    return "'" + v.replace("'", "''") + "'"
+
+def sql_for(r):
+    u = q(r["username"])
+    return f"""BEGIN;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM radcheck WHERE username = {u}) OR EXISTS (SELECT 1 FROM noc_account WHERE username = {u})
+    THEN RAISE EXCEPTION 'user name taken'; END IF;
+  IF (SELECT count(*) FROM noc_customer WHERE created > now() - interval '1 hour') >= {LIMIT}
+    THEN RAISE EXCEPTION 'signup limit reached'; END IF;
+END $$;
+WITH c AS (INSERT INTO noc_customer (name, address, phone, status, created)
+           VALUES ({q(r['name'])}, {q(r['address'])}, {q(r['phone'])}, 'active', now()) RETURNING id)
+INSERT INTO noc_account (customer_id, username, plan, mailbox, webspace, active, created)
+  SELECT id, {u}, {q(r['plan'])}, true, true, true, now() FROM c;
+INSERT INTO radcheck (username, attribute, op, value) VALUES ({u}, 'Cleartext-Password', ':=', {q(r['password'])});
+INSERT INTO radusergroup (username, groupname, priority) VALUES ({u}, {q(r['plan'])}, 1);
+INSERT INTO noc_provisionjob (username, action, created, result) VALUES ({u}, 'web', now(), '');
+COMMIT;
+"""
+
+def check(r):
+    if not isinstance(r, dict) or any(not isinstance(r.get(k), str) or not re.fullmatch(rx, r[k]) for k, rx in RULES.items()):
+        return "invalid request"
+    if r["username"] in RESERVED:
+        return "user name taken"
+    return None
+
+def run_sql(text):
+    db = subprocess.run(["docker", "ps", "-q", "--filter", "name=^GNS3\\.DB\\."], capture_output=True, text=True).stdout.split()
+    if not db:
+        return "signup database unavailable"
+    p = subprocess.run(["docker", "exec", "-i", db[0], "su", "postgres", "-s", "/bin/sh", "-c",
+                        "psql -d radius -Atq -v ON_ERROR_STOP=1"], input=text, capture_output=True, text=True)
+    if p.returncode == 0:
+        return None
+    m = re.search(r"ERROR:\s+(user name taken|signup limit reached)", p.stderr)
+    return m.group(1) if m else "signup failed"
+
+def main():
+    dry = "--dry-run" in sys.argv
+    for path in sorted(glob.glob(f"{SPOOL}/*.req")):
+        rid = os.path.basename(path)[:-4]
+        if not re.fullmatch(r"[0-9a-f]{16}", rid):
+            os.unlink(path); continue
+        try:
+            r = json.load(open(path))
+        except ValueError:
+            r = None
+        err = check(r) or (None if dry else run_sql(sql_for(r)))
+        if dry:
+            print(f"would sign up {r and r.get('username')!r}: {err or 'ok'}"); continue
+        res = {"ok": err is None} | ({"error": err} if err else {})
+        subprocess.run(["logger", "-t", "retro-signup", f"{r.get('username') if isinstance(r, dict) else '?'}: {err or 'created'}"])
+        tmp = f"{SPOOL}/{rid}.tmp-done"
+        with open(tmp, "w") as f:
+            json.dump(res, f)
+        os.chmod(tmp, 0o644); os.rename(tmp, f"{SPOOL}/{rid}.done"); os.unlink(path)
+    for old in glob.glob(f"{SPOOL}/*.done"):  # the CGI waits 20 s at most
+        if os.path.getmtime(old) < __import__("time").time() - 600:
+            os.unlink(old)
+
+def self_test():
+    ok = {"name": "Pat Doe", "address": "12 Elm St.", "phone": "312-555-0177", "username": "pat77", "password": "abc123",
+          "plan": "hobbyist"}
+    assert check(ok) is None and check({**ok, "username": "signup"}) == "user name taken"
+    assert check({**ok, "name": "x'; DROP TABLE radcheck; --"}) == "invalid request" and check(None) == "invalid request"
+    assert check({**ok, "plan": "lab"}) == "invalid request"
+    assert "'Pat O''Brien'" in sql_for({**ok, "name": "Pat O'Brien"})  # quoting holds even if validation slipped
+    print("retro-signup self-test passed")
+
+if __name__ == "__main__":
+    self_test() if sys.argv[1:] == ["--self-test"] else main()

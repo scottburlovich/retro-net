@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Render Phase 5 RADIUS secrets into local/secrets/ (git-ignored; synthetic values only; nothing is printed).
 Usage: radius-seed.py [--dry-run]
-  Creates, if missing: radius.env (RADIUS_SECRET, DB_PASS), t4.pass (scripted-client password).
+  Creates, if missing: radius.env (RADIUS_SECRET, DB_PASS), t4.pass (scripted-client password),
+  signup.env (SIGNUP_PASS: the guest account of the online-signup number, Phase 11.2; printed on the "install CD").
   Always rewrites: radius-users.sql (seed users from chap-secrets + t4c1..6) and radius-servers (NAS side).
   Plans: dialtest -> unlimited, dialtest2 -> hobbyist, t4c1..6 -> lab, nocprobe -> t60 (Phase 10, from noc.env),
+  signup -> signup (Phase 11.2, from signup.env),
   any other chap-secrets user -> hobbyist."""
 import os, secrets, sys
 
@@ -24,6 +26,8 @@ def users():
     if os.path.exists(f"{S}/noc.env"):  # Phase 10: Nagios RADIUS probe (plan t60: a dial-in would end after 60 s)
         noc = dict(l.strip().split("=", 1) for l in open(f"{S}/noc.env") if "=" in l)
         out.append(("nocprobe", noc["PROBE_PASS"], "t60"))
+    if os.path.exists(f"{S}/signup.env"):  # Phase 11.2: guest that reaches only the signup page
+        out.append(("signup", dict(l.strip().split("=", 1) for l in open(f"{S}/signup.env") if "=" in l)["SIGNUP_PASS"], "signup"))
     return out
 
 def sql(rows):
@@ -43,7 +47,7 @@ def write(name, text, mode=0o600):
 
 def main():
     dry = "--dry-run" in sys.argv
-    todo = [n for n in ("radius.env", "t4.pass") if not os.path.exists(f"{S}/{n}")]
+    todo = [n for n in ("radius.env", "t4.pass", "signup.env") if not os.path.exists(f"{S}/{n}")]
     print("create:", todo or "nothing", "| rewrite: radius-users.sql, radius-servers")
     if dry:
         return
@@ -51,6 +55,8 @@ def main():
         write("radius.env", f"RADIUS_SECRET={secrets.token_hex(12)}\nDB_PASS={secrets.token_hex(12)}\n")
     if "t4.pass" in todo:
         write("t4.pass", secrets.token_hex(8) + "\n")
+    if "signup.env" in todo:
+        write("signup.env", f"SIGNUP_PASS={secrets.token_hex(4)}\n")
     env = dict(l.strip().split("=", 1) for l in open(f"{S}/radius.env") if "=" in l)
     rows = users()
     assert len({u for u, _, _ in rows}) == len(rows), "duplicate user"

@@ -53,7 +53,7 @@ nas_files:
   - {src: isp/ppp/systemd/retro-noisy.service, dest: /etc/systemd/system/retro-noisy.service, mode: "0644", notify: restart lines}
   - {src: isp/ppp/systemd/retro-bbs.service, dest: /etc/systemd/system/retro-bbs.service, mode: "0644", notify: restart lines}
   - {src: isp/ppp/systemd/retro-busy.service, dest: /etc/systemd/system/retro-busy.service, mode: "0644", notify: restart lines}
-  - {src: isp/ppp/systemd/retro-www.service, dest: /etc/systemd/system/retro-www.service, mode: "0644"}
+  - {src: isp/ppp/systemd/retro-www.service, dest: /etc/systemd/system/retro-www.service, mode: "0644", notify: restart www}
   - {src: isp/nas/99-retro.conf, dest: /etc/sysctl.d/99-retro.conf, mode: "0644", notify: sysctl}
   - {src: isp/nas/nas0.interfaces, dest: /etc/network/interfaces.d/nas0, mode: "0644", notify: ifup}
   - {src: isp/nas/br-isp1-up.interfaces, dest: /etc/network/interfaces.d/br-isp1-up, mode: "0644", notify: ifup}
@@ -66,6 +66,12 @@ nas_files:
   - {src: isp/ppp/systemd/retro-line2.service, dest: /etc/systemd/system/retro-line2.service, mode: "0644", notify: restart lines}
   - {src: isp/services/www-test/index.html, dest: /srv/www-test/index.html, mode: "0644"}
   - {src: isp/services/www-test/led.gif, dest: /srv/www-test/led.gif, mode: "0644"}
+  # Phase 11.2: online signup (number 5550144, guest plan signup); the CGI runs as www-data, retro-signup as root
+  - {src: isp/services/www-test/signup.html, dest: /srv/www-test/signup.html, mode: "0644"}
+  - {src: isp/services/www-test/signup.cgi, dest: /srv/www-test/cgi-bin/signup, mode: "0755"}
+  - {src: isp/ppp/retro-signup, dest: /usr/local/sbin/retro-signup, mode: "0755"}
+  - {src: isp/ppp/systemd/retro-signup.service, dest: /etc/systemd/system/retro-signup.service, mode: "0644"}
+  - {src: isp/ppp/systemd/retro-signup.path, dest: /etc/systemd/system/retro-signup.path, mode: "0644"}
   - {src: local/secrets/gns3_server.conf, dest: /var/lib/gns3/gns3_server.conf, mode: "0640", group: gns3, notify: restart gns3}
   - {src: isp/gns3/gns3server.service, dest: /etc/systemd/system/gns3server.service, mode: "0644", notify: restart gns3}
   # Phase 10: NOC management LAN, snmpd extends, kick/provision, syslog and flow export

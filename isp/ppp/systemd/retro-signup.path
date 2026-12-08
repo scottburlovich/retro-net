@@ -1,0 +1,8 @@
+[Unit]
+Description=Retro ISP: online signup requests (Phase 11.2)
+
+[Path]
+PathExistsGlob=/var/spool/retro-signup/*.req
+
+[Install]
+WantedBy=multi-user.target
