@@ -167,3 +167,4 @@
 | T11-5R (after p11-5 checkpoint restart) | passed 2026-12-08 | T11-5R-20261208/t4-after-checkpoint.txt | T4-01..04 pass after retrolab restart; networking.service "failed" on boot is pre-existing (br-isp1-up created twice, same on the 14:29 boot), all interfaces up |
 | T11-5L Red Hat 6.2 KDE | passed 2026-12-08 | T11-5L-20261208/rh/RESULT.md, kde2.png, kfm-www.png, cdr.json | owner 3-CD set; boot.img + text install, KDE Workstation; user dial gets 10.64.1.10; ping 4/4 avg 27.4 ms; lynx and KDE kfm show www.retronet.test; CDR 292.6 s connected |
 | T1-N (after Red Hat 6.2) | passed 2026-12-08 | T11-5N2-20261208/isolation.log, T1N/ | 13/13 dials, 9/9 denies, 0 en0 packets, 0 lo0 SYNs |
+| T11-5R (after p11-5-rh checkpoint restart) | passed 2026-12-08 | T11-5R-20261208/t4-after-p11-5-rh.txt | T4-01..04 pass; "degraded" is the pre-existing networking.service br-isp1-up double-create |
