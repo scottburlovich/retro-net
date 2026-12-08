@@ -57,6 +57,22 @@ def portal(request):
         "lines": lines[0] if lines else "?", "online": rows("SELECT count(*) AS n FROM radacct WHERE acctstoptime IS NULL")[0]["n"]})
 
 @login_required
+def wallboard(request):
+    """Phase 11.12: big-screen status for the NOC wall; refreshes itself every 30 s."""
+    svc = nagios()
+    lines = snmp("snmpget", ext_oid("3.1.1", "lines"))
+    today = rows("""SELECT (SELECT count(*) FROM radacct WHERE acctstarttime::date = current_date) AS calls,
+                           (SELECT count(*) FROM radacct WHERE acctstoptime IS NULL) AS online,
+                           (SELECT count(*) FROM noc_customer WHERE created::date = current_date) AS signups,
+                           (SELECT coalesce(sum(acctinputoctets + acctoutputoctets), 0) FROM radacct
+                             WHERE acctstarttime::date = current_date) AS octets""")[0]
+    n = int(lines[0]) if lines and lines[0].isdigit() else None
+    return render(request, "noc/wallboard.html", {
+        "svc": svc or [], "bad": [s for s in svc or [] if s["state"] != "OK"], "nagios_ok": svc is not None,
+        "lines": n, "line_slots": [i < (n or 0) for i in range(4)], "today": today,
+        "mb": round(float(today["octets"]) / 1e6, 1), "now": datetime.now().strftime("%H:%M:%S")})
+
+@login_required
 def online(request):
     acct = rows("""SELECT username, host(framedipaddress) AS ip, acctstarttime, now() - acctstarttime AS online,
                           acctinputoctets, acctoutputoctets, nasportid FROM radacct WHERE acctstoptime IS NULL ORDER BY 2""")

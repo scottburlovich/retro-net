@@ -7,6 +7,7 @@ admin.site.site_header = admin.site.site_title = "RetroNet NOC"
 urlpatterns = [
     path("", views.portal, name="portal"),
     path("online/", views.online, name="online"),
+    path("wallboard/", views.wallboard, name="wallboard"),
     path("kick/<str:user>/", views.kick, name="kick"),
     path("billing/", views.billing_page, name="billing"),
     path("billing/<str:user>/<str:month>/", views.invoice, name="invoice"),

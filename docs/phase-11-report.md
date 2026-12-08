@@ -46,3 +46,16 @@ Notes:
 - The first run failed on a test bug: its base form already carried `plan=hobbyist`, and the CGI takes the first value, so the "plan lab" request was a valid signup.
 - **Not tested:** a Win98 IE signup through the 86Box modem. Every machine's phonebook now has 5550144 (`labctl phonebooks`).
 - shortcut: reloading nftables empties `signup_guests`, so a guest already online during a NAS play keeps full access until they hang up (at most 15 minutes).
+
+## 11.12 NOC wallboard — passed
+T11-12: `/wallboard/` on the NOC portal (staff login, linked from the bar) answers 200. It is a black-and-green big-screen page that reloads every 30 s, with:
+- tiles for modem lines in use (0/4, with four line lamps), RADIUS sessions online, calls today (202), MB today (6.5), signups today and problems (0);
+- one coloured tile per Nagios service (19, all OK);
+- the problem list;
+- the MRTG lines and traffic graphs.
+
+Evidence: `T11-12-20261208/wallboard.html`. The other portal pages still answer 302 before login and 200 after (`t10_web.py pages`).
+
+Findings:
+- The first deploy gave HTTP 500: Postgres `sum()` of bigint arrives as `Decimal`, and dividing that by a float fails.
+- **A `kill -9` of a NAS pppd leaves stale state:** an open radacct row (no Accounting-Stop), so "online now" over-counts, and a `/run/retro-isp/session/<ip>` file (no ip-down), so the NAS's who's-online shows a ghost. `retro-cdr` now removes the session file when the call ends. The open radacct row was worse than a wrong count: with Simultaneous-Use 1 it refused every later login of that customer ("You are already logged in"). A rerun of T11-1d spent half an hour on refused calls. `retro-cdr` now also closes any accounting row still open for the line's address when a call ends (stop cause Lost-Carrier). After a normal hang-up there is nothing left to close. T11-1d now redials as the killed user and checks that no session files remain: passed (`T11-12-20261208/t11-leak.log`).

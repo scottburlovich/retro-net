@@ -51,12 +51,15 @@ leak() {
     client_up 3 "" > /dev/null; ip=$(wait_ip 3 90); sleep 2; during=$(ip -o link | grep -c "ifb-l")
     pid=$(cut -d' ' -f2 /run/retro-isp/session/$ip); kill -9 "$pid"; sleep 4; client_down 3; sleep 2
     b=$(ip -o link | grep -c "ifb-l")
+    # the same user (unlimited: Simultaneous-Use 1) must get back in: retro-cdr closed the killed call's accounting
+    client_up 3 "" > /dev/null; again=$(wait_ip 3 60 || echo none); client_down 3; sleep 2
+    stale=$(ls /run/retro-isp/session | wc -l)
     client_up 3 "password wrong-on-purpose" > /dev/null; sleep 15; client_down 3; sleep 2
     c=$(ip -o link | grep -c "ifb-l"); q=$(tc qdisc show | grep -c "dev ppp")
-    echo "T11-1d detail: 20 calls (fail $fail): ifb after $a; during a call $during; after NAS pppd kill -9 $b; after auth failure $c; ppp qdiscs left $q"
+    echo "T11-1d detail: 20 calls (fail $fail): ifb after $a; during a call $during; after NAS pppd kill -9 $b; redial after kill -9: $again; session files left $stale; after auth failure $c; ppp qdiscs left $q"
     on_plan lab
-    [ $fail = 0 ] && [ "$a" = 0 ] && [ "$during" = 1 ] && [ "$b" = 0 ] && [ "$c" = 0 ] && [ "$q" = 0 ] \
-        && res T11-1d "PASS no leaked ifb after 20 calls, kill -9 and an auth failure" || res T11-1d "FAIL (see detail)"
+    [ $fail = 0 ] && [ "$a" = 0 ] && [ "$during" = 1 ] && [ "$b" = 0 ] && [ "$again" != none ] && [ "$stale" = 0 ] && [ "$c" = 0 ] && [ "$q" = 0 ] \
+        && res T11-1d "PASS no leaked ifb after 20 calls, kill -9 and an auth failure; the killed user redials at once" || res T11-1d "FAIL (see detail)"
 }
 
 trap restore EXIT

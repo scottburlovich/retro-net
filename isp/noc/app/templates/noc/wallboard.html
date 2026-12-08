@@ -1,0 +1,28 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html><head><title>RetroNet NOC wallboard</title><meta http-equiv="refresh" content="30">
+<style>
+body { background: #000; color: #0f0; font-family: "Courier New", monospace; margin: 12px; }
+h1 { color: #ff0; font-size: 28px; margin: 0 0 8px 0; } .clock { float: right; color: #0ff; }
+.tiles td { border: 2px solid #0a0; padding: 8px 16px; text-align: center; vertical-align: top; }
+.big { font-size: 56px; font-weight: bold; } .label { font-size: 16px; color: #8f8; }
+.line { display: inline-block; width: 36px; height: 36px; margin: 4px; border: 2px solid #0a0; }
+.busy { background: #0f0; } .free { background: #030; }
+.svc { display: inline-block; width: 170px; margin: 3px; padding: 6px; font-size: 14px; color: #000; }
+.OK { background: #0c0; } .WARNING { background: #ff0; } .CRITICAL { background: #f33; color: #fff; } .UNKNOWN { background: #f90; }
+.alert { color: #f33; font-size: 22px; } img { border: 2px solid #0a0; margin: 4px; background: #fff; }
+</style></head><body>
+<h1>RetroNet ISP1 &mdash; NOC <span class="clock">{{ now }}</span></h1>
+<table class="tiles"><tr>
+<td><div class="big">{% if lines is None %}?{% else %}{{ lines }}/4{% endif %}</div><div class="label">modem lines in use</div>
+<div>{% for b in line_slots %}<span class="line {% if b %}busy{% else %}free{% endif %}"></span>{% endfor %}</div></td>
+<td><div class="big">{{ today.online }}</div><div class="label">online now (RADIUS)</div></td>
+<td><div class="big">{{ today.calls }}</div><div class="label">calls today</div></td>
+<td><div class="big">{{ mb }}</div><div class="label">MB today</div></td>
+<td><div class="big">{{ today.signups }}</div><div class="label">signups today</div></td>
+<td><div class="big {% if bad %}alert{% endif %}">{{ bad|length }}</div><div class="label">problems</div></td>
+</tr></table>
+{% if not nagios_ok %}<p class="alert">NO NAGIOS STATUS</p>{% endif %}
+{% for s in bad %}<p class="alert">{{ s.state }}: {{ s.host }}/{{ s.service }} &mdash; {{ s.output }}</p>{% endfor %}
+<p>{% for s in svc %}<span class="svc {{ s.state }}">{{ s.host }}/{{ s.service }}</span>{% endfor %}</p>
+<p><img src="/mrtg/lines-day.png" alt="lines in use"><img src="/mrtg/ppp-day.png" alt="subscriber traffic"></p>
+</body></html>
