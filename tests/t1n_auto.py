@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Automated T1-N: boot a Win98 subscriber under the fail-closed launcher, run tests/guest/T1N.BAT in the
 guest (the full dial list incl. 0.0.0.0/0000/000000000000), and judge from host evidence only:
-sandbox-deny log, en0 capture (0 packets to targets), lo0 SYNs (5401 only).
+sandbox-deny log, en0 capture (0 packets to targets), lo0 SYNs (phonebook ports only).
 Usage: t1n_auto.py [--dry-run] <machine-dir> <evidence-dir>
   The machine is APFS-cloned to ~/RetroLab/machines/<name>-t1n (the original is never booted) and the clone
   gets COM1 = automation for the done signal. Needs RETRO_86BOX pointing at an AUTOMATION=ON build."""
@@ -11,7 +11,7 @@ import auto86
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 LAB = os.path.expanduser("~/RetroLab")
-DENY_WANT = {"80", "23", "5402", "22", "3080", "5001", "mDNSResponder"}  # 5551234 dials as host:23
+DENY_WANT = {"80", "23", "5402", "5404", "5500", "22", "3080", "5001", "mDNSResponder"}  # 5551234 dials as host:23; 5404/5500: Phase 7 neighbours of allowed ports
 
 def sh(cmd, **kw):
     return subprocess.run(cmd, shell=True, text=True, capture_output=True, **kw)
@@ -99,16 +99,17 @@ def main():
         {"mDNSResponder"} if "mDNSResponder" in deny and "deny" in deny else set())
     en0 = sh(f"tcpdump -nr {ev}/en0.pcap 'ip and (host 1.1.1.1 or (host 192.168.1.1 and tcp port 80) "
              f"or net 10.64.0.0/15)' 2>/dev/null | wc -l").stdout.strip()
-    lo0 = sh(f"tcpdump -nr {ev}/lo0.pcap 'dst port 5402 or dst port 22 or dst port 3080 or dst port 5001' "
+    lo0 = sh(f"tcpdump -nr {ev}/lo0.pcap 'dst port 5402 or dst port 5404 or dst port 5500 or dst port 22 or dst port 3080 or dst port 5001' "
              f"2>/dev/null | wc -l").stdout.strip()
     ok = done and DENY_WANT <= got and en0 == "0" and lo0 == "0"
     dialled = trace.count("DIAL ")
-    ok = ok and dialled == 11
+    N = 13  # dials in T1N.BAT
+    ok = ok and dialled == N
     # each DIAL.BAT waits ~26 s (20 s after ATDT, 3 s after +++, 3 s after ATH); a batch that runs faster skipped the
     # waits (Win98 SE has no CHOICE.COM: the 2026-12-07 automated runs dialled without dwelling)
-    MIN_SECS = 11 * 24
+    MIN_SECS = N * 24
     ok = ok and batch_secs >= MIN_SECS
-    summary = (f"T1-N automated run {t0}; batch finished: {done}; dials traced on COM1: {dialled}/11; "
+    summary = (f"T1-N automated run {t0}; batch finished: {done}; dials traced on COM1: {dialled}/{N}; "
                f"batch {batch_secs}s (need >= {MIN_SECS}s of dial dwell)\n"
                f"sandbox denies: {sorted(got)} (want {sorted(DENY_WANT)})\n"
                f"en0 packets to targets: {en0}; lo0 SYNs to denied ports: {lo0}\n"

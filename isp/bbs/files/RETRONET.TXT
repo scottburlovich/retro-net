@@ -1,0 +1,22 @@
+RetroNet Internet Services - Subscriber Guide (fictional, Retro Internet Lab)
+==========================================================================
+
+Dial-up numbers
+  555-0142   Internet (PPP), 4 lines, 33.6k / 56k
+  555-0143   Internet (PPP) on our "test" line - expect retrains and slow pages
+  555-0171   RetroNet BBS (this board) - no PPP, any terminal program
+  555-0199   Busy test line - always busy
+
+Settings for Windows 95/98 Dial-Up Networking
+  Server type:  PPP: Internet, Windows NT Server, Windows 98
+  Log on to network: off     Software compression: off
+  TCP/IP: server assigned address, DNS 10.65.0.53
+
+Services
+  Web       http://www.retronet.test/
+  Mail      POP3 and SMTP: mail.retronet.test
+  News      news.retronet.test
+  IRC       irc.retronet.test port 6667
+  FTP       ftp.retronet.test
+
+Support: post on the BBS "Tech Talk" board, or mail support@retronet.test.

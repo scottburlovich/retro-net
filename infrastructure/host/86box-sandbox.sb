@@ -1,10 +1,15 @@
 (version 1)
-; Retro lab: 86Box may only reach the telephone transport (UTM hostfwd on 127.0.0.1:5401).
+; Retro lab: 86Box may only reach the telephone transport (UTM hostfwds on 127.0.0.1, phonebook ports only).
 ; Blocks direct-dial to any other host/port, the built-in 0.0.0.0 SLIP (SLiRP host sockets),
 ; DNS lookups, and the modem dial-in listener (no bind/inbound).
 (allow default)
 (deny network*)
+; Phase 7: exactly the telephone numbers' transports (5550142, 5550143, 5550150, 5550171, 5550199). Never 5402/5404/5500.
 (allow network-outbound (remote ip "localhost:5401"))
+(allow network-outbound (remote ip "localhost:5403"))
+(allow network-outbound (remote ip "localhost:5411"))
+(allow network-outbound (remote ip "localhost:5471"))
+(allow network-outbound (remote ip "localhost:5499"))
 (allow network-outbound (remote unix-socket))
 ; Phase 8: the automation control socket, a Unix socket only, only under RUNDIR (~/RetroLab/run). No TCP listener.
 (allow network-bind network-inbound (local unix-socket (subpath (param "RUNDIR"))))

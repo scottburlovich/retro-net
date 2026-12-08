@@ -1,0 +1,78 @@
+#!/usr/bin/python3 -I
+"""/usr/local/sbin/retro-noise: a bad telephone line (Phase 7, 5550143). Usage: retro-noise CMD [ARG...]
+Relays bytes between this call (stdin/stdout) and CMD (normally retro-lease -> pppd), flipping bits at a fixed
+bit error rate in each direction. PPP's FCS drops the damaged frames, so pages load slowly, as on a noisy line.
+  RETRO_NOISE_BER   bit error rate (default 1e-5)    RETRO_NOISE_SEED  RNG seed (default 1998)
+Errors fall at fixed bit positions for a given seed and rate (the same bytes get the same damage).
+fd 3 (retro-cdr's report pipe) is passed to CMD and closed here. Logs the error counts to syslog at the end.
+  retro-noise --self-test   check the error spacing and determinism"""
+import math, os, random, selectors, signal, subprocess, sys
+
+def flipper(ber, seed):
+    """Returns f(data) -> damaged bytes, and a counter dict. Gaps between errors are geometric in bits."""
+    rng, st = random.Random(seed), {"bits": 0, "flips": 0}
+    gap = lambda: int(math.log(1.0 - rng.random()) / math.log(1.0 - ber)) if ber > 0 else 1 << 62
+    nxt = [gap()]
+    def f(data):
+        b, base, end = bytearray(data), st["bits"], st["bits"] + 8 * len(data)
+        while nxt[0] < end:
+            pos = nxt[0] - base
+            b[pos >> 3] ^= 1 << (pos & 7); st["flips"] += 1
+            nxt[0] += 1 + gap()
+        st["bits"] = end
+        return bytes(b)
+    return f, st
+
+def self_test():
+    f, st = flipper(1e-3, 7)
+    out = b"".join(f(bytes(100)) for _ in range(1000))   # 800 000 bits, fed in pieces
+    g, _ = flipper(1e-3, 7)
+    assert out == g(bytes(100_000)), "chunking changed the damage"
+    flips = sum(bin(x).count("1") for x in out)
+    assert flips == st["flips"] and 650 < flips < 950, flips
+    assert flipper(0, 1)[0](bytes(1000)) == bytes(1000)
+    print("retro-noise self-test passed:", flips, "flips in 800000 bits at 1e-3")
+
+def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    ber = float(os.environ.get("RETRO_NOISE_BER", "1e-5")); seed = int(os.environ.get("RETRO_NOISE_SEED", "1998"))
+    keep = (3,) if os.path.exists("/proc/self/fd/3") else ()
+    child = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, pass_fds=keep, bufsize=0)
+    if keep:
+        os.close(3)
+    up, ust = flipper(ber, seed)          # caller -> NAS
+    down, dst = flipper(ber, seed + 1)    # NAS -> caller
+    def hangup(*_):  # socat/retro-cdr pass the caller's hang-up on as SIGTERM: still log the counts
+        raise EOFError
+    signal.signal(signal.SIGTERM, hangup); signal.signal(signal.SIGHUP, hangup)
+    sel = selectors.DefaultSelector()
+    sel.register(0, selectors.EVENT_READ, (child.stdin.fileno(), up))
+    sel.register(child.stdout.fileno(), selectors.EVENT_READ, (1, down))
+    try:
+        while True:
+            for key, _ in sel.select():
+                data = os.read(key.fd, 4096)
+                if not data:  # either side hung up: end the call on both
+                    raise EOFError
+                dst_fd, f = key.data
+                os.write(dst_fd, f(data))
+    except (EOFError, OSError):
+        pass
+    finally:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN); signal.signal(signal.SIGHUP, signal.SIG_IGN)  # once is enough
+        for s in (child.stdin, child.stdout):
+            s.close()
+        os.close(0); os.close(1)
+        try:
+            rc = child.wait(10)
+        except subprocess.TimeoutExpired:
+            child.terminate(); rc = child.wait()
+        subprocess.run(["logger", "-t", "retro-noise", f"ber={ber} seed={seed} up {ust['flips']} flips/{ust['bits']} bits, "
+                        f"down {dst['flips']} flips/{dst['bits']} bits"], check=False)
+    sys.exit(rc)
+
+if __name__ == "__main__":
+    main()

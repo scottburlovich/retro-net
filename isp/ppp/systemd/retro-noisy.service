@@ -1,0 +1,15 @@
+[Unit]
+Description=Retro ISP1 noisy line (5550143): TCP 5403 -> retro-noise -> retro-lease -> pppd, same 4-line pool
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Phase 7: reached only via host 127.0.0.1:5403 hostfwd (UTM slirp address 10.0.2.15); see retro-line1.service.
+Environment=RETRO_NOISE_BER=1e-5 RETRO_NOISE_SEED=1998
+ExecStart=/usr/bin/socat -dd -lu -lf /var/log/retro-isp/socat-5403.log TCP-LISTEN:5403,bind=10.0.2.15,fork,max-children=5,backlog=1 EXEC:"/usr/local/sbin/retro-cdr 5550143 /usr/local/sbin/retro-noise /usr/local/sbin/retro-lease"
+LogsDirectory=retro-isp
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

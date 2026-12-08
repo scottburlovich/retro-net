@@ -31,9 +31,9 @@ def mgmt_nic(local, remote, mac):
             "-device", f"virtio-net-pci,netdev=mgmt,mac={mac}"]
 
 PROFILES = {
-    # Phase 2: Docker + gns3server + containers (Phase 1 was 1536). Forwards: transport, SSH, GNS3 API, consoles
+    # Phase 2: Docker + gns3server + containers (Phase 1 was 1536). Forwards: transports (Phase 7 numbers), SSH, GNS3 API, consoles
     "retrolab": {"memory": 3072, "disk_gib": 16,
-                 "forwards": [(5401, 5401), (2222, 22), (3080, 3080)] + [(p, p) for p in range(5000, 5010)],
+                 "forwards": [(5401, 5401), (5403, 5403), (5411, 5411), (5471, 5471), (5499, 5499), (2222, 22), (3080, 3080)] + [(p, p) for p in range(5000, 5010)],
                  "mgmt": mgmt_nic(5600, 5601, "52:54:00:99:00:10")},
     "noc": {"memory": 2048, "disk_gib": 12, "forwards": [(8098, 80), (2223, 22)],  # web on 8098: 8080 is Docker Desktop's on this host
             "mgmt": mgmt_nic(5601, 5600, "52:54:00:99:00:30")},

@@ -26,10 +26,12 @@ import socket,sys,errno
 s=socket.socket(socket.AF_INET,socket.SOCK_STREAM); s.settimeout(2)
 try: s.connect((sys.argv[1],int(sys.argv[2]))); print("connected")
 except OSError as e: print("eperm" if e.errno==errno.EPERM else "other")' "$1" "$2" 2>/dev/null || echo "error"; }
-for t in "127.0.0.1 5402" "1.1.1.1 80" "192.168.1.1 80"; do
+for t in "127.0.0.1 5402" "127.0.0.1 5404" "127.0.0.1 5500" "127.0.0.1 22" "1.1.1.1 80" "192.168.1.1 80"; do
   r=$(probe $t); [[ $r == eperm ]] || die "self-test: $t not blocked (got $r)"
 done
-r=$(probe 127.0.0.1 5401); [[ $r != eperm && $r != error ]] || die "self-test: transport 127.0.0.1:5401 blocked (got $r)"
+for p in 5401 5403 5411 5471 5499; do  # Phase 7 number plan (docs/phase-7-approval.md); "other" is fine if nothing listens yet
+  r=$(probe 127.0.0.1 $p); [[ $r != eperm && $r != error ]] || die "self-test: transport 127.0.0.1:$p blocked (got $r)"
+done
 "$SBX" -D RUNDIR="$RUNDIR" -f "$PROFILE" /bin/sh -c 'exec 3<>/dev/tcp/127.0.0.1/5402' 2>/dev/null && die "self-test: shell connect not blocked" || true
 r=$("$SBX" -D RUNDIR="$RUNDIR" -f "$PROFILE" /usr/bin/python3 -I -c 'import socket
 try: socket.gethostbyname("example.com"); print("resolved")
@@ -48,7 +50,7 @@ finally:
 [[ $(ubind unix "$RUNDIR/.selftest.sock") == bound ]] || die "self-test: automation socket dir not bindable"
 [[ $(ubind unix "$LAB/.selftest.sock") == denied ]] || die "self-test: unix bind outside $RUNDIR not blocked"
 [[ $(ubind tcp x) == denied ]] || die "self-test: TCP listen not blocked"
-echo "run-86box: self-test passed (only localhost:5401 reachable, no DNS, no listeners except unix sockets in $RUNDIR)"
+echo "run-86box: self-test passed (only localhost:5401/5403/5411/5471/5499 reachable, no DNS, no listeners except unix sockets in $RUNDIR)"
 [[ $only_test == 1 ]] && exit 0
 
 [[ $# -eq 1 ]] || die "usage: $0 [--dry-run] [--self-test] <machine-dir>"

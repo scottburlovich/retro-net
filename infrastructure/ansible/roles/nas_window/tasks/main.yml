@@ -19,7 +19,8 @@
     install_recommends: false
     name: [ppp, socat, busybox-static, nftables, tcpdump, python3, docker.io, docker-cli, pipx, git,
            build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config, freeradius-utils,
-           snmpd, softflowd, rsyslog]  # Phase 10: NOC data sources
+           snmpd, softflowd, rsyslog,  # Phase 10: NOC data sources
+           lrzsz]  # Phase 7: ZMODEM for the BBS file area (sz)
 
 - name: pppd source tarball (checked on the host before it is copied in)
   ansible.builtin.copy:

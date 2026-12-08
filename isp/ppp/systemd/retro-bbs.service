@@ -1,0 +1,14 @@
+[Unit]
+Description=RetroNet BBS (5550171): TCP 5471 -> retro-bbs as user bbs, one node (a second caller gets BUSY)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Phase 7: reached only via host 127.0.0.1:5471 hostfwd (UTM slirp address 10.0.2.15); see retro-line1.service.
+ExecStart=/usr/bin/socat -dd -lu -lf /var/log/retro-isp/socat-5471.log TCP-LISTEN:5471,bind=10.0.2.15,fork,max-children=3,backlog=1 EXEC:"/usr/local/sbin/retro-cdr 5550171 /usr/bin/setpriv --reuid=bbs --regid=bbs --init-groups --no-new-privs /usr/local/bin/retro-bbs"
+LogsDirectory=retro-isp
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -6,10 +6,11 @@ and browse a small private Internet: web, FTP, mail, news, IRC and DNS for `retr
 reach the real Internet.
 
 ```
-86Box (Win98 SE, Hayes modem)  --ATDT5550142-->  127.0.0.1:5401  (sandbox-exec allows only this)
+86Box (Win98 SE, Hayes modem)  --ATDT5550142-->  127.0.0.1:5401  (sandbox-exec allows only the phonebook ports)
         │ UTM/QEMU port forward, VM isolated (no egress)
         ▼
 retrolab VM (Debian 13 arm64): socat hunt group (4 lines) → retro-lease → pppd 2.5.5 → nftables
+        also 5550143 noisy line (:5403), 5550171 RetroNet BBS (:5471, no PPP), 5550199 busy (:5499); a CDR per call
         │ br-isp1-up
         ▼
 GNS3: R1 (FRR) → SW1 → DNS .53 · WWW/FTP .80 · MAIL .25 · NEWS .119 · IRC .66   (10.65.0.0/24)
@@ -30,7 +31,8 @@ noc VM (Debian 13, isolated) 10.99.0.30 ── QEMU UDP socket link on 127.0.0.1
 | One-command rebuild (`labctl`, Ansible, 86Box automation socket, unattended Win98) | done (Phase 8) |
 | RADIUS AAA (FreeRADIUS + PostgreSQL), accounting, plans, `ispctl` | done (Phase 5) |
 | NOC VM: monitoring, graphs, logs, flows, config backups; customers, provisioning, billing, tickets | done (Phase 10) |
-| Phone numbers + BBS, second ISP + BGP transit, extras | approved (Phases 7, 9, 11) |
+| Phone numbers, true BUSY (local 86Box patch), noisy line, BBS with ZMODEM, call records | done (Phase 7) |
+| Second ISP + BGP transit, extras | approved (Phases 9, 11) |
 
 Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
 [`decisions.md`](docs/decisions.md), [`tests.md`](docs/tests.md) and the phase reports.
@@ -55,6 +57,8 @@ infrastructure/host/run-86box.sh ~/RetroLab/machines/win98-dialup-2   # the ONLY
 ssh -F local/ssh_config retrolab sudo ispctl sessions   # who is online (RADIUS accounting)
 ./labctl vm start noc                             # NOC VM; then http://127.0.0.1:8098/ (staff logins in local/secrets/noc.env)
 tests/t10_web.py pages                            # every NOC page behind the staff login
+./labctl test t7                                  # numbers, BBS, noisy line, call records (scripted, in the VM)
+ssh -F local/ssh_config retrolab sudo tail /var/log/retro-isp/cdr.log   # one record per call
 ./labctl --dry-run nas                            # Ansible --check --diff of the NAS config
 ./labctl checkpoint my-checkpoint                 # APFS clones of every VM and machine (all stopped)
 ./labctl restore my-checkpoint                    # live copies move to checkpoints/displaced/, then re-run T1-N
@@ -73,7 +77,7 @@ tools/noc-seed.py && tools/radius-seed.py         # NOC secrets (SNMP, staff, ki
 ./labctl nas && ./labctl nas --host noc           # NAS mgmt side, then the NOC apps (one Ansible playbook)
 ```
 In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, then browse
-`http://www.retronet.test/`.
+`http://www.retronet.test/`. For the BBS, dial `5550171` in HyperTerminal, press Enter and sign up with `NEW`. `5550199` is always busy.
 
 ## Rules (from [`CLAUDE.md`](CLAUDE.md))
 - **Isolation before connectivity.** The 86Box phonebook is not access control; the sandbox is. The isolation tests
@@ -92,9 +96,11 @@ In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, 
 | (retired) `deploy-nas.sh` | replaced by Ansible after T8-03 parity; old `rollback <ts>` inverses: `git show 08190bb:infrastructure/vm/deploy-nas.sh` |
 | `isp/` | NAS (ppp, nftables, hunt group), GNS3 topology builder, service container builds |
 | `isp/noc/` | NOC VM: Django app, Nagios/MRTG/SmokePing/rsyslog/nginx configs, backup scripts |
+| `isp/bbs/` | RetroNet BBS (Python, SQLite, ZMODEM via lrzsz) and its file area |
 | `machines/templates/` | 86Box config, phonebook, Win98 `MSBATCH.INF` templates |
 | `tools/auto86/` | client for the 86Box automation socket |
 | `tools/modem-sound/` | V.34/V.90 handshake synthesis patch and analysis |
+| `tools/modem-busy/` | 86Box patch: BUSY when the far end hangs up before CONNECT |
 | `tests/` | isolation, line, service and transparency tests; `tests/guest/` runs inside Win98 |
 | `docs/` | plan, decisions, research, test catalogue, runbooks, phase approvals and reports |
 

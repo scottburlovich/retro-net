@@ -36,6 +36,15 @@ nas_files:
   - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-up.d/retro-session, mode: "0755"}
   - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-down.d/retro-session, mode: "0755"}
   - {src: isp/ppp/systemd/retro-line1.service, dest: /etc/systemd/system/retro-line1.service, mode: "0644", notify: restart lines}
+  # Phase 7: numbers, call records, noisy line, BBS, busy number
+  - {src: isp/ppp/retro-cdr, dest: /usr/local/sbin/retro-cdr, mode: "0755"}
+  - {src: isp/ppp/retro-noise, dest: /usr/local/sbin/retro-noise, mode: "0755"}
+  - {src: isp/bbs/retro-bbs, dest: /usr/local/bin/retro-bbs, mode: "0755"}
+  - {src: isp/bbs/files/RETRONET.TXT, dest: /srv/retro-bbs/files/RETRONET.TXT, mode: "0644"}
+  - {src: isp/bbs/files/FOXTEST.TXT, dest: /srv/retro-bbs/files/FOXTEST.TXT, mode: "0644"}
+  - {src: isp/ppp/systemd/retro-noisy.service, dest: /etc/systemd/system/retro-noisy.service, mode: "0644", notify: restart lines}
+  - {src: isp/ppp/systemd/retro-bbs.service, dest: /etc/systemd/system/retro-bbs.service, mode: "0644", notify: restart lines}
+  - {src: isp/ppp/systemd/retro-busy.service, dest: /etc/systemd/system/retro-busy.service, mode: "0644", notify: restart lines}
   - {src: isp/ppp/systemd/retro-www.service, dest: /etc/systemd/system/retro-www.service, mode: "0644"}
   - {src: isp/nas/99-retro.conf, dest: /etc/sysctl.d/99-retro.conf, mode: "0644", notify: sysctl}
   - {src: isp/nas/nas0.interfaces, dest: /etc/network/interfaces.d/nas0, mode: "0644", notify: ifup}

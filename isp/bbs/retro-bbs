@@ -1,0 +1,227 @@
+#!/usr/bin/python3 -I
+"""/usr/local/bin/retro-bbs: the RetroNet BBS, 5550171 (Phase 7, E7-2 option c). One caller per process; the call
+is stdin/stdout (socat EXEC under retro-cdr, raw 8-bit, no telnet). ANSI screens, handles with passwords, message
+boards, a file area sent with ZMODEM (lrzsz `sz`). Data: $RETRO_BBS_DB (SQLite), files in $RETRO_BBS_FILES.
+Reports user=HANDLE on fd 3 for the call record. Logs to syslog (tag retro-bbs).
+  retro-bbs --self-test   line editor and database checks without a caller"""
+import fcntl, hashlib, os, secrets, select, sqlite3, subprocess, sys, syslog, time
+
+DB = os.environ.get("RETRO_BBS_DB", "/var/lib/retro-bbs/bbs.db")
+FILES = os.environ.get("RETRO_BBS_FILES", "/srv/retro-bbs/files")
+IDLE, MAX_CALL = 600, 3600  # seconds: idle hang-up, longest call
+BOARDS = ["General", "Tech Talk", "For Sale"]
+E = "\x1b["
+CLS, OFF, HI, CY, YE, GR, RE = E + "2J" + E + "H", E + "0m", E + "1m", E + "36m", E + "33m", E + "32m", E + "31m"
+
+class Hangup(Exception):
+    pass
+
+class Line:
+    """Byte-level terminal I/O on the call (HyperTerminal sends CR for Enter and BS/DEL for backspace)."""
+    def __init__(self, rfd=0, wfd=1):
+        self.r, self.w, self.t0 = rfd, wfd, time.time()
+    def out(self, s):
+        try:
+            os.write(self.w, s.replace("\n", "\r\n").encode("cp437", "replace"))
+        except OSError:
+            raise Hangup
+    def byte(self):
+        left = min(IDLE, MAX_CALL - (time.time() - self.t0))
+        if left <= 0 or not select.select([self.r], [], [], left)[0]:
+            self.out("\n\nTime limit reached. Goodbye!\n"); raise Hangup
+        b = os.read(self.r, 1)
+        if not b:
+            raise Hangup
+        return b[0]
+    def input(self, prompt="", maxlen=60, mask=False):
+        self.out(prompt); buf = ""
+        while True:
+            c = self.byte()
+            if c in (13, 10):
+                if c == 13 or buf:
+                    self.out("\n"); return buf.strip()
+            elif c in (8, 127):
+                if buf:
+                    buf = buf[:-1]; self.out("\b \b")
+            elif 32 <= c < 127 and len(buf) < maxlen:
+                buf += chr(c); self.out("*" if mask else chr(c))
+    def key(self, prompt, choices):
+        self.out(prompt)
+        while True:
+            c = chr(self.byte()).upper()
+            if c in choices:
+                self.out(c + "\n"); return c
+    def drain(self, secs):
+        end = time.time() + secs
+        while select.select([self.r], [], [], max(0, end - time.time()))[0]:
+            if not os.read(self.r, 256):
+                raise Hangup
+
+def db():
+    c = sqlite3.connect(DB, timeout=10)
+    c.executescript("""create table if not exists users(handle text primary key collate nocase, salt text, pw text,
+                         calls int default 0, since text);
+                       create table if not exists msgs(id integer primary key, board text, author text, subject text,
+                         body text, ts text);
+                       create table if not exists callers(handle text, ts text);""")
+    if not c.execute("select 1 from msgs limit 1").fetchone():
+        c.execute("insert into msgs(board, author, subject, body, ts) values(?,?,?,?,?)",
+                  ("General", "Sysop", "Welcome to RetroNet BBS", "Pull up a chair. Read, post, grab a file.\n"
+                   "Be nice, no warez, and hang up when you are done: other people want this line.", now()))
+        c.commit()
+    return c
+
+def pwhash(salt, pw):
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
+
+def now():
+    return time.strftime("%Y-%m-%d %H:%M")
+
+def login(t, c):
+    for _ in range(3):
+        h = t.input(f"\n{YE}Enter your handle{OFF} (NEW to sign up): ", 20)
+        if h.upper() == "NEW":
+            h = t.input("Choose a handle (letters and digits, 3-20): ", 20)
+            if not (h.isalnum() and 3 <= len(h) <= 20) or c.execute("select 1 from users where handle=?", (h,)).fetchone():
+                t.out(f"{RE}Sorry, that handle is not available.{OFF}\n"); continue
+            p1 = t.input("Password (6+ characters): ", 30, True); p2 = t.input("Again: ", 30, True)
+            if len(p1) < 6 or p1 != p2:
+                t.out(f"{RE}Passwords did not match.{OFF}\n"); continue
+            salt = secrets.token_hex(8)
+            c.execute("insert into users(handle, salt, pw, since) values(?,?,?,?)", (h, salt, pwhash(salt, p1), now()))
+            c.commit(); syslog.syslog(f"new user {h}"); return h
+        row = c.execute("select handle, salt, pw from users where handle=?", (h,)).fetchone()
+        p = t.input("Password: ", 30, True)
+        if row and secrets.compare_digest(pwhash(row[1], p), row[2]):
+            return row[0]
+        t.out(f"{RE}Invalid handle or password.{OFF}\n"); syslog.syslog(f"failed login for {h!r}")
+    return None
+
+def messages(t, c, user):
+    t.out(f"\n{HI}Message boards{OFF}\n")
+    for i, b in enumerate(BOARDS, 1):
+        n = c.execute("select count(*) from msgs where board=?", (b,)).fetchone()[0]
+        t.out(f"  {CY}{i}{OFF}) {b:<12} {n} messages\n")
+    k = t.key("Board number, or Q to quit: ", "".join(str(i) for i in range(1, len(BOARDS) + 1)) + "Q")
+    if k == "Q":
+        return
+    board = BOARDS[int(k) - 1]
+    while True:
+        a = t.key(f"\n{HI}{board}{OFF}: [R]ead  [P]ost  [Q]uit: ", "RPQ")
+        if a == "Q":
+            return
+        if a == "R":
+            rows = c.execute("select id, author, subject, body, ts from msgs where board=? order by id", (board,)).fetchall()
+            if not rows:
+                t.out("No messages yet. Be the first to post!\n")
+            for i, (mid, au, su, bo, ts) in enumerate(rows, 1):
+                t.out(f"\n{YE}#{i}{OFF} {HI}{su}{OFF}\nFrom: {au}   {ts}\n{bo}\n")
+                if i < len(rows) and t.key(f"{CY}[N]ext or [Q]uit:{OFF} ", "NQ") == "Q":
+                    break
+        if a == "P":
+            su = t.input("Subject: ", 40)
+            t.out("Type your message. /S on a line by itself saves, /A aborts.\n")
+            body = []
+            while len(body) < 40:
+                l = t.input(f"{len(body) + 1:2}: ", 72)
+                if l.upper() in ("/S", "/A"):
+                    break
+                body.append(l)
+            if l.upper() == "/S" and su and body:
+                c.execute("insert into msgs(board, author, subject, body, ts) values(?,?,?,?,?)",
+                          (board, user, su, "\n".join(body), now()))
+                c.commit(); t.out(f"{GR}Message saved.{OFF}\n"); syslog.syslog(f"{user} posted to {board}: {su!r}")
+            else:
+                t.out("Message aborted.\n")
+
+def files(t, user):
+    names = sorted(f for f in os.listdir(FILES) if os.path.isfile(os.path.join(FILES, f)))
+    t.out(f"\n{HI}File area{OFF}\n")
+    for i, f in enumerate(names, 1):
+        t.out(f"  {CY}{i:2}{OFF}) {f:<14} {os.path.getsize(os.path.join(FILES, f)):>8} bytes\n")
+    n = t.input("File number to download (ZMODEM), Enter to quit: ", 3)
+    if not n.isdigit() or not 1 <= int(n) <= len(names):
+        return
+    f = names[int(n) - 1]
+    t.out(f"Sending {f} with ZMODEM. Start your receive now (HyperTerminal starts it by itself).\n")
+    syslog.syslog(f"{user} download {f} start")
+    try:
+        rc = subprocess.run(["sz", "-b", "-q", os.path.join(FILES, f)], stdin=t.r, stdout=t.w,
+                            stderr=subprocess.DEVNULL, timeout=900).returncode
+    except subprocess.TimeoutExpired:
+        rc = "timeout"
+    syslog.syslog(f"{user} download {f} {'ok' if rc == 0 else 'failed rc=' + str(rc)}")
+    t.drain(2)  # ZMODEM trailer bytes from the receiver
+    t.out(f"\n{GR if rc == 0 else RE}Transfer {'complete' if rc == 0 else 'failed'}.{OFF}\n")
+
+def session(t):
+    t.drain(2)  # bytes from before CONNECT (86Box sends caller ID at TCP connect): the caller can't type yet
+    t.input("")  # wait for Enter: the caller's modem may still be training when TCP is already up
+    t.out(f"{CLS}{CY}{HI}"
+          "  ____      _             _   _      _     ____  ____  ____\n"
+          " |  _ \\ ___| |_ _ __ ___ | \\ | | ___| |_  | __ )| __ )/ ___|\n"
+          " | |_) / _ \\ __| '__/ _ \\|  \\| |/ _ \\ __| |  _ \\|  _ \\\\___ \\\n"
+          " |  _ <  __/ |_| | | (_) | |\\  |  __/ |_  | |_) | |_) |___) |\n"
+          " |_| \\_\\___|\\__|_|  \\___/|_| \\_|\\___|\\__| |____/|____/|____/\n"
+          f"{OFF}\n   {YE}RetroNet BBS{OFF} - 555-0171 - one node, 24 hours, no PPP needed\n")
+    c = db()
+    user = login(t, c)
+    if not user:
+        t.out("Too many tries. Goodbye.\n"); return
+    try:
+        os.write(3, f"user={user}\n".encode())
+    except OSError:
+        pass  # run without retro-cdr
+    c.execute("update users set calls = calls + 1 where handle=?", (user,))
+    last = c.execute("select handle, ts from callers order by rowid desc limit 5").fetchall()
+    c.execute("insert into callers values(?,?)", (user, now())); c.commit()
+    syslog.syslog(f"login {user}")
+    t.out(f"\n{GR}Welcome, {user}!{OFF}\n")
+    while True:
+        k = t.key(f"\n{HI}Main{OFF}: [M]essages  [F]iles  [L]ast callers  [G]oodbye: ", "MFLG")
+        if k == "M":
+            messages(t, c, user)
+        elif k == "F":
+            files(t, user)
+        elif k == "L":
+            for h, ts in last or [("(nobody yet)", "")]:
+                t.out(f"  {h:<20} {ts}\n")
+        else:
+            t.out(f"\nThanks for calling RetroNet BBS, {user}. Goodbye!\n"); syslog.syslog(f"logoff {user}"); return
+
+def self_test():
+    global DB
+    import tempfile
+    d = tempfile.mkdtemp(); DB = os.path.join(d, "t.db")
+    r1, w1 = os.pipe(); r2, w2 = os.pipe()
+    os.write(w1, b"NEW\rtester1\rsecret1\rsecret1\r")
+    t = Line(r1, w2)
+    assert login(t, db()) == "tester1"
+    os.write(w1, b"tester1\rsecreX\x08t1\r")
+    assert login(t, db()) == "tester1"  # backspace edits
+    os.write(w1, b"tester1\rwrong!\rtester1\rbad\rtester1\rworse\r")
+    assert login(t, db()) is None
+    out = os.read(r2, 65536).decode("cp437")
+    assert "secret" not in out and "******" in out, "passwords must not echo"
+    print("retro-bbs self-test passed")
+
+def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
+    syslog.openlog("retro-bbs")
+    node = open(os.path.join(os.path.dirname(DB), "node1.lock"), "w")
+    try:
+        fcntl.flock(node, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:  # one node: hang up before CONNECT, the caller's modem reports BUSY
+        try:
+            os.write(3, b"outcome=busy\n")
+        except OSError:
+            pass
+        syslog.syslog("node busy, call refused"); return
+    try:
+        session(Line())
+    except Hangup:
+        syslog.syslog("caller hung up")
+
+if __name__ == "__main__":
+    main()

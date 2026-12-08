@@ -102,3 +102,9 @@ ipparam isp1-line1
 - Subscribers can never reach `10.99.0.0/24` or the backend LAN `10.65.1.0/24`. The NAS forward chain enforces this, and T5-07/T10-09 test it.
 - Amended: the link is a connectionless UDP socket netdev (`udp=127.0.0.1:5601,localaddr=127.0.0.1:5600` and the mirror), not `listen=`/`connect=` TCP. Either VM can start or restart first. Host listeners: UDP 5600/5601 on 127.0.0.1 only.
 
+## D15 — Telephone numbers: phonebook ports + a local 86Box BUSY patch; Python BBS · Accepted (owner approval `phase-7-approval.md`, built in Phase 7, 2026-12-07)
+- Branch A (phonebook + port per number) was enough; no exchange process. Each number is a socat listener on the NAS behind its own `127.0.0.1` hostfwd; the sandbox and launcher allow exactly 5401, 5403, 5411, 5471, 5499.
+- E7-1 (code, `86Box b0d8a70 src/network/net_modem.c`): a far end that closes during ringback was only noticed after CONNECT, so callers saw CONNECT then NO CARRIER. Local patch `tools/modem-busy/busy.patch`: while the call is in progress, a peeked EOF (`MSG_PEEK`, nothing consumed) ends it with `BUSY` and the busy tone. Built into `86Box-local-auto`; the previous app is kept as `86Box-local-auto-p10`.
+- E7-2: BBS option (c), a small Python BBS (`isp/bbs/retro-bbs`) on the NAS as user `bbs`, ZMODEM via Debian `lrzsz`. Not Synchronet: a large third-party source build inside the isolated NAS, and its terminal server negotiates telnet first and only falls back to raw TCP when the client doesn't answer (wiki.synchro.net `server:terminal`), which HyperTerminal on a raw modem line would show as stray bytes. Synchronet stays a possible Phase 11 upgrade.
+- Busy outcomes (busy number, full hunt group, occupied BBS node) all hang up before CONNECT. Call records come from one wrapper, `retro-cdr`, on every number.
+

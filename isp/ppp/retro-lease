@@ -2,7 +2,8 @@
 # /usr/local/sbin/retro-lease: socat EXEC target for the ISP1 hunt group (Phase 4, review finding 2).
 # Takes the first free subscriber address with a non-blocking flock, then exec's pppd with the lock fd (9)
 # inherited, so the kernel frees the address whenever pppd ends (EOF, auth failure, kill -9, socat crash).
-# No free address: log and exit, which drops the call (the modem shows NO CARRIER).
+# No free address: log and exit, which drops the call before CONNECT (Phase 7 86Box patch: the modem shows BUSY).
+# Under retro-cdr (Phase 7), fd 3 carries line=/off= or outcome=busy for the call record; closed before pppd.
 set -u
 D=${RETRO_LEASE_DIR:-/run/retro-isp/lease}
 PPPD=${RETRO_PPPD:-/usr/sbin/pppd}
@@ -12,9 +13,13 @@ for n in 10 11 12 13; do
     if flock -n 9; then
         k=$((n - 9))
         logger -t retro-lease "line$k: lease 10.64.1.$n"   # Phase 10: the NOC log search sees every call
-        exec "$PPPD" call retro-line "10.64.0.1:10.64.1.$n" ipparam "isp1-line$k" logfile "/var/log/retro-isp/ppp-line$k.log"
+        L=/var/log/retro-isp/ppp-line$k.log
+        { echo "line=$k off=$(stat -c %s "$L" 2>/dev/null || echo 0)" >&3; } 2>/dev/null
+        exec 3>&-
+        exec "$PPPD" call retro-line "10.64.0.1:10.64.1.$n" ipparam "isp1-line$k" logfile "$L"
     fi
 done
 exec 9>&-
 logger -t retro-lease "all lines busy, call dropped"
+{ echo "outcome=busy" >&3; } 2>/dev/null
 exit 1

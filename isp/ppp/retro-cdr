@@ -1,0 +1,62 @@
+#!/usr/bin/python3 -I
+"""/usr/local/sbin/retro-cdr: socat EXEC wrapper, one call-detail record per call (Phase 7).
+Usage: retro-cdr NUMBER CMD [ARG...]   run CMD on this call (stdin/stdout = the call), then log the CDR
+       retro-cdr NUMBER --busy         answer and hang up at once: the caller's modem reports BUSY
+CMD may report key=value lines on fd 3: line=K off=BYTES (pppd log offset), user=NAME, outcome=busy.
+For PPP calls the user and auth result come from /var/log/retro-isp/ppp-lineK.log after that offset.
+Record: /var/log/retro-isp/cdr.log, one JSON object per line: number, start, end, secs, outcome, line, user, rc.
+Outcomes: connected, busy, auth_fail, dropped (no answer from the far end, e.g. a hang-up before login)."""
+import fcntl, json, os, re, signal, subprocess, sys, time
+
+LOG = os.environ.get("RETRO_CDR_LOG", "/var/log/retro-isp/cdr.log")
+PPPLOG = os.environ.get("RETRO_PPP_LOGDIR", "/var/log/retro-isp")
+
+def ppp_result(info):
+    """(user, outcome) from the pppd log of this call's line, or (None, None)."""
+    try:
+        with open(f"{PPPLOG}/ppp-line{info['line']}.log", errors="replace") as f:
+            f.seek(int(info.get("off", 0))); text = f.read()
+    except (KeyError, OSError, ValueError):
+        return None, None
+    ok = re.search(r"Peer (\S+) authenticated with", text)
+    if ok:
+        return ok.group(1), "connected"
+    bad = re.search(r"Peer (\S+) failed \S+ authentication|authentication failed for (\S+)", text)
+    if bad:
+        return bad.group(1) or bad.group(2), "auth_fail"
+    return None, None
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    number, cmd = sys.argv[1], sys.argv[2:]
+    start, info, rc = time.time(), {}, 0
+    if cmd != ["--busy"]:
+        r, w = os.pipe()
+        rr = fcntl.fcntl(r, fcntl.F_DUPFD_CLOEXEC, 10); os.close(r)  # keep fd 3 free for the report pipe
+        if w != 3:
+            os.dup2(w, 3); os.close(w)
+        child = subprocess.Popen(cmd, pass_fds=(3,))
+        os.close(3)
+        null = os.open(os.devnull, os.O_RDWR)  # only the child holds the call: it closes the moment the child ends
+        os.dup2(null, 0); os.dup2(null, 1); os.close(null)
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):  # socat's hang-up: pass it on, still log
+            signal.signal(sig, lambda s, f: child.send_signal(s))
+        with os.fdopen(rr, errors="replace") as rep:
+            for l in rep:  # EOF when every holder of fd 3 has closed it or exited
+                info.update(kv.split("=", 1) for kv in l.split() if "=" in kv)
+        rc = child.wait()
+    user, outcome = ppp_result(info) if "line" in info else (None, None)
+    outcome = info.get("outcome") or outcome or ("busy" if cmd == ["--busy"] else
+                                                  "connected" if info.get("user") else "dropped")
+    end = time.time()
+    rec = {"number": number, "start": time.strftime("%FT%TZ", time.gmtime(start)),
+           "end": time.strftime("%FT%TZ", time.gmtime(end)), "secs": round(end - start, 1), "outcome": outcome,
+           "line": info.get("line"), "user": user or info.get("user"), "rc": rc}
+    with open(LOG, "a") as f:
+        f.write(json.dumps(rec) + "\n")
+    subprocess.run(["logger", "-t", "retro-cdr", json.dumps(rec)], check=False)  # NOC log search
+    sys.exit(rc)
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,14 @@
+[Unit]
+Description=Busy test number (5550199): TCP 5499 -> hang up before CONNECT, so the modem reports BUSY
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Phase 7: reached only via host 127.0.0.1:5499 hostfwd (UTM slirp address 10.0.2.15); see retro-line1.service.
+ExecStart=/usr/bin/socat -dd -lu -lf /var/log/retro-isp/socat-5499.log TCP-LISTEN:5499,bind=10.0.2.15,fork,max-children=5,backlog=1 EXEC:"/usr/local/sbin/retro-cdr 5550199 --busy"
+LogsDirectory=retro-isp
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

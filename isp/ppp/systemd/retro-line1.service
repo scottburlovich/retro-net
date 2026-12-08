@@ -1,11 +1,11 @@
 [Unit]
-Description=Retro ISP1 hunt group (5550142): TCP 5401 -> retro-lease -> pppd, 4 lines (D2, Phase 4)
+Description=Retro ISP1 hunt group (5550142): TCP 5401 -> retro-lease -> pppd, 4 lines (D2, Phase 4); CDR per call (Phase 7)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 # 10.0.2.15 = UTM Emulated VLAN (slirp) address; reached only via host 127.0.0.1:5401 hostfwd.
-ExecStart=/usr/bin/socat -dd -lu -lf /var/log/retro-isp/socat-line1.log TCP-LISTEN:5401,bind=10.0.2.15,fork,max-children=5,backlog=1 EXEC:"/usr/local/sbin/retro-lease"
+ExecStart=/usr/bin/socat -dd -lu -lf /var/log/retro-isp/socat-line1.log TCP-LISTEN:5401,bind=10.0.2.15,fork,max-children=5,backlog=1 EXEC:"/usr/local/sbin/retro-cdr 5550142 /usr/local/sbin/retro-lease"
 LogsDirectory=retro-isp
 Restart=on-failure
 RestartSec=2

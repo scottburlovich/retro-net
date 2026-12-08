@@ -33,7 +33,9 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 - nagios4 4.4.6-4.1+deb13u2 (+ monitoring-plugins-basic 2.4.0), mrtg 2.17.10, smokeping 2.8.2, snmp 5.9.4, rsyslog 8.2504.0, nfdump 1.7.5
 - gitweb/git 2.47.3, postgresql-client 17, freeradius-utils 3.2.7
 - NAS additions: snmpd 5.9.4, softflowd 1.1.1, rsyslog 8.2504.0
+- Phase 7 NAS addition: lrzsz 0.12.21rc-0.2+deb13u1 (`sz`/`rz`, `tests/evidence/T7-20261207/window.log`)
 
 ## Host
 - 86Box v6.0, UTM 4.5.3 (see research.md inventory)
 - 86Box dev build b11402 (7.0.0.11402, master b0d8a70): `86Box-macOS-x86_64+arm64-b11402.zip` from ci.86box.net job 86Box #11402, sha256 `145baae00bf1039355b3f70316f56ea67df7bc5592c3fba6f72476b869c7b53a` (our hash; no published checksum). Notarized, Developer ID Application: Miran Grca (824AP7LZ7M), same team as v6.0, no App Sandbox entitlement. Installed at `~/RetroLab/apps/86Box-b11402/` (Phase 3 only)
+- 86Box local build `86Box-local-auto` (Phase 7): b0d8a70 + `tools/modem-sound/modem_sound.patch` + `tools/modem-busy/busy.patch` (patch sha256 95d4f831…edabf), `AUTOMATION=ON`, binary sha256 cb8692f3a18a53242389d44d26712402113aa37523c2b9fa74725c0f68775792. Previous build: `86Box-local-auto-p10`.

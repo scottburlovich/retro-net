@@ -1,0 +1,60 @@
+diff --git a/src/include/86box/plat_netsocket.h b/src/include/86box/plat_netsocket.h
+index c994ef9b9..d579696ab 100644
+--- a/src/include/86box/plat_netsocket.h
++++ b/src/include/86box/plat_netsocket.h
+@@ -21,3 +21,4 @@ int    plat_netsocket_connect(SOCKET socket, const char *hostname, unsigned shor
+ /* Returns 0 in case of inability to send. -1 in case of errors. */
+ int plat_netsocket_send(SOCKET socket, const unsigned char *data, unsigned int size, int *wouldblock);
+ int plat_netsocket_receive(SOCKET socket, unsigned char *data, unsigned int size, int *wouldblock);
++int plat_netsocket_peer_closed(SOCKET socket); /* Retro lab: 1 if the peer has closed (EOF, data left unread). */
+diff --git a/src/network/net_modem.c b/src/network/net_modem.c
+index eaf3749ea..d3a2987c2 100644
+--- a/src/network/net_modem.c
++++ b/src/network/net_modem.c
+@@ -4436,6 +4436,14 @@ modem_cmdpause_timer_callback(void *priv)
+                                   NULL, MODEM_SOUND_ANSWER_ARG(modem->answer_side, modem->dte_baudrate));
+                 modem->call_answer_sound_started = true;
+             }
++            if (modem->tcpIpSocketConnected && !modem->answer_side
++                && plat_netsocket_peer_closed(modem->clientsocket)) {
++                /* Retro lab (Phase 7): the far end hung up before CONNECT (busy number, full hunt group). */
++                modem->end_reason = "far end hung up before CONNECT: BUSY";
++                modem_enter_idle_state(modem);
++                modem_sound_event(modem->sound, MODEM_SOUND_BUSY, NULL, 0);
++                modem_send_res(modem, ResBUSY);
++            }
+             if (modem->tcpIpSocketConnected
+                 && modem->call_progress_elapsed_ms >= modem->call_connect_at_ms) {
+                 const bool answered = modem->answer_side;
+diff --git a/src/plat/netsocket_posix.c b/src/plat/netsocket_posix.c
+index 850fa3c6c..7ced92385 100644
+--- a/src/plat/netsocket_posix.c
++++ b/src/plat/netsocket_posix.c
+@@ -203,3 +203,11 @@ plat_netsocket_receive(SOCKET socket, unsigned char *data, unsigned int size, in
+     }
+     return res;
+ }
++
++/* Retro lab (Phase 7): peek without consuming, so data that arrived before CONNECT stays queued. */
++int
++plat_netsocket_peer_closed(SOCKET socket)
++{
++    char c;
++    return recv(socket, &c, 1, MSG_PEEK) == 0;
++}
+diff --git a/src/plat/netsocket_win.c b/src/plat/netsocket_win.c
+index d7d467c07..966b4e514 100644
+--- a/src/plat/netsocket_win.c
++++ b/src/plat/netsocket_win.c
+@@ -203,3 +203,11 @@ plat_netsocket_receive(SOCKET socket, unsigned char *data, unsigned int size, in
+     }
+     return res;
+ }
++
++/* Retro lab (Phase 7): peek without consuming, so data that arrived before CONNECT stays queued. */
++int
++plat_netsocket_peer_closed(SOCKET socket)
++{
++    char c;
++    return recv(socket, &c, 1, MSG_PEEK) == 0;
++}

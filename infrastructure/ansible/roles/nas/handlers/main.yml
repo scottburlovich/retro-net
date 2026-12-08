@@ -12,7 +12,9 @@
 - name: ifup
   ansible.builtin.shell: ifup nas0 || true; ifup br-isp1-up || true; ifup enp0s8 || true
 - name: restart lines
-  ansible.builtin.systemd_service: {name: retro-line1, state: restarted, daemon_reload: true}
+  ansible.builtin.systemd_service: {name: "{{ item }}", state: restarted, daemon_reload: true}
+  loop: [retro-line1, retro-noisy, retro-bbs, retro-busy]  # every number (Phase 7)
+  ignore_errors: "{{ ansible_check_mode }}"
 - name: restart gns3
   ansible.builtin.systemd_service: {name: gns3server, state: restarted, daemon_reload: true}
 - name: restart snmpd
