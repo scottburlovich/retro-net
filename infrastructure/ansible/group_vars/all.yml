@@ -4,6 +4,8 @@ ppp_sha256: 0ebbcfef906d16cfbb9cbdd19c0d92aa3df2fd8fdd29731f614c58d16a279aa5
 ppp_tarball: "{{ lookup('env', 'HOME') }}/RetroLab/downloads/ppp-2.5.5/ppp-2.5.5.tar.gz"
 ubridge_tag: v1.3.3
 ubridge_commit: a0ceba278173a629f299fd48424310d2b27c51a3
+sbbs_tag: sbbs321e          # Synchronet 3.21e (Phase 7, D15): official repo gitlab.synchro.net/main/sbbs
+sbbs_commit: d2a6dcb27169796c3931f81c22b90d656d32bd97
 gns3_server_version: "2.2.62"
 images:
   frr: quay.io/frrouting/frr@sha256:e995beaa50fdc9edb35eadcfefa29b7f062cc06f2b812613789b68fa541554d2
@@ -40,6 +42,10 @@ nas_files:
   - {src: isp/ppp/retro-cdr, dest: /usr/local/sbin/retro-cdr, mode: "0755"}
   - {src: isp/ppp/retro-noise, dest: /usr/local/sbin/retro-noise, mode: "0755"}
   - {src: isp/bbs/retro-bbs, dest: /usr/local/bin/retro-bbs, mode: "0755"}
+  - {src: isp/bbs/retro-sbbs-line, dest: /usr/local/bin/retro-sbbs-line, mode: "0755"}
+  - {src: isp/bbs/sbbs-setup.py, dest: /usr/local/sbin/sbbs-setup, mode: "0750"}
+  - {src: isp/bbs/sbbs.service, dest: /etc/systemd/system/sbbs.service, mode: "0644"}
+  - {src: local/secrets/sbbs.env, dest: /etc/retro-isp/sbbs.env, mode: "0600"}
   - {src: isp/bbs/files/RETRONET.TXT, dest: /srv/retro-bbs/files/RETRONET.TXT, mode: "0644"}
   - {src: isp/bbs/files/FOXTEST.TXT, dest: /srv/retro-bbs/files/FOXTEST.TXT, mode: "0644"}
   - {src: isp/ppp/systemd/retro-noisy.service, dest: /etc/systemd/system/retro-noisy.service, mode: "0644", notify: restart lines}

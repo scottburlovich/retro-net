@@ -34,6 +34,7 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 - gitweb/git 2.47.3, postgresql-client 17, freeradius-utils 3.2.7
 - NAS additions: snmpd 5.9.4, softflowd 1.1.1, rsyslog 8.2504.0
 - Phase 7 NAS addition: lrzsz 0.12.21rc-0.2+deb13u1 (`sz`/`rz`, `tests/evidence/T7-20261207/window.log`)
+- Phase 7 BBS: Synchronet 3.21e, git tag `sbbs321e` = d2a6dcb27169796c3931f81c22b90d656d32bd97 (gitlab.synchro.net/main/sbbs), built on arm64 in `/sbbs` (`tests/evidence/T7-SBBS-20261207/window.log`). The build deps are installed and then purged in the same window (`roles/nas_window`). The runtime libraries kept: libarchive13t64, libncursesw6, libnspr4, libcap2, libssl3t64, libsqlite3-0
 
 ## Host
 - 86Box v6.0, UTM 4.5.3 (see research.md inventory)

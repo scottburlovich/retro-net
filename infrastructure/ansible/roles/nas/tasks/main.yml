@@ -4,7 +4,8 @@
   ansible.builtin.assert:
     that: "'CHANGE-ME' not in lookup('file', repo ~ '/' ~ item)"
     quiet: true
-  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets, local/secrets/gns3_server.conf, local/secrets/radius.env]
+  loop: [local/secrets/pap-secrets, local/secrets/chap-secrets, local/secrets/gns3_server.conf, local/secrets/radius.env,
+         local/secrets/sbbs.env]
   delegate_to: localhost
   become: false
 
@@ -65,6 +66,14 @@
   ansible.builtin.file: {path: /var/lib/retro-bbs, state: directory, owner: bbs, group: bbs, mode: "0750"}
   ignore_errors: "{{ ansible_check_mode }}"
 
+- name: Synchronet configuration (sbbs-setup; Phase 7, D15)
+  ansible.builtin.command: /usr/local/sbin/sbbs-setup{{ ' --dry-run' if ansible_check_mode else '' }}
+  register: sbbs_setup
+  changed_when: "'set [' in sbbs_setup.stdout or 'create user' in sbbs_setup.stdout or \"TEXT: ['\" in sbbs_setup.stdout"
+  check_mode: false
+  notify: restart sbbs
+  ignore_errors: "{{ ansible_check_mode }}"  # /sbbs exists only after the install window
+
 - name: Interfaces, firewall and sysctl first (snmpd binds the mgmt address)
   ansible.builtin.meta: flush_handlers
 
@@ -74,7 +83,7 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: [nftables, retro-www, retro-line1, retro-noisy, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer]
+  loop: [nftables, retro-www, retro-line1, retro-noisy, sbbs, retro-bbs, retro-busy, gns3server, snmpd, rsyslog, retro-softflowd, retro-provision.timer]
   ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Debian's own softflowd instance off (retro-softflowd replaces it)

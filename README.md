@@ -67,6 +67,7 @@ From scratch (Phase 8; each step is idempotent or refuses to overwrite):
 ```bash
 ./labctl vm build retrolab-new                    # preseeded Debian install, ~2 min
 ./labctl window open retrolab-new && ./labctl window-setup --host retrolab-new && ./labctl window close retrolab-new
+tools/bbs-seed.py                                 # Synchronet system and NightOwl sysop passwords
 ./labctl nas --host retrolab-new && ./labctl topology up
 tools/win98-build.py win98-new tests/evidence/W98-$(date +%Y%m%d)   # Win98 SE from your media, ~8 min, no input
 ./labctl test isolation ~/RetroLab/machines/win98-new tests/evidence/T1N-$(date +%Y%m%d)
@@ -96,7 +97,7 @@ In Win98, dial `5550142` with Dial-Up Networking ("RetroNet"), user `dialtest`, 
 | (retired) `deploy-nas.sh` | replaced by Ansible after T8-03 parity; old `rollback <ts>` inverses: `git show 08190bb:infrastructure/vm/deploy-nas.sh` |
 | `isp/` | NAS (ppp, nftables, hunt group), GNS3 topology builder, service container builds |
 | `isp/noc/` | NOC VM: Django app, Nagios/MRTG/SmokePing/rsyslog/nginx configs, backup scripts |
-| `isp/bbs/` | RetroNet BBS (Python, SQLite, ZMODEM via lrzsz) and its file area |
+| `isp/bbs/` | RetroNet BBS: Synchronet setup (`sbbs-setup.py`, `sbbs.service`), the modem-line telnet shim `retro-sbbs-line`, the file area; the older Python BBS `retro-bbs` (inverse) |
 | `machines/templates/` | 86Box config, phonebook, Win98 `MSBATCH.INF` templates |
 | `tools/auto86/` | client for the 86Box automation socket |
 | `tools/modem-sound/` | V.34/V.90 handshake synthesis patch and analysis |

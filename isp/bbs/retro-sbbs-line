@@ -1,0 +1,144 @@
+#!/usr/bin/python3 -I
+"""/usr/local/bin/retro-sbbs-line: one modem call to Synchronet (Phase 7, D15). Usage: retro-sbbs-line
+The call is stdin/stdout (socat EXEC under retro-cdr): raw 8-bit bytes, as a 1990s modem line. Synchronet's terminal
+server speaks telnet on 127.0.0.1:$SBBS_TELNET (default 2323), so this acts as its telnet client: BINARY both ways,
+SGA, ECHO from the server, terminal type ANSI, 80x24, speed 33600. Telnet commands never reach the caller; 0xFF from
+the caller is escaped. One node: a second caller is refused before CONNECT (BUSY). Waits for the caller's first Enter
+before connecting, so Synchronet's ANSI detection runs after the modems have trained.
+Reports user=NAME on fd 3 for retro-cdr (Synchronet's node 1 user, read from its node.dab while on line).
+  retro-sbbs-line --self-test   telnet parser checks"""
+import fcntl, os, select, signal, socket, struct, sys, syslog, time
+
+PORT = int(os.environ.get("SBBS_TELNET", "2323"))
+SBBS = os.environ.get("SBBS_DIR", "/sbbs")
+LOCK = os.environ.get("RETRO_BBS_LOCK", "/run/lock/retro-sbbs-node1.lock")
+IAC, DONT, DO, WONT, WILL, SB, SE = 255, 254, 253, 252, 251, 250, 240
+BINARY, ECHO, SGA, TTYPE, NAWS, TSPEED = 0, 1, 3, 24, 31, 32
+WE_DO = {BINARY, SGA, TTYPE, NAWS, TSPEED}      # options we agree to perform (server says DO)
+THEY_DO = {BINARY, ECHO, SGA}                   # options we accept from the server (server says WILL)
+
+class Telnet:
+    """Client side of RFC 854 for one connection. feed(server bytes) -> (data for the caller, replies to the server)."""
+    def __init__(self):
+        self.state, self.sb, self.cmd = 0, bytearray(), 0
+        self.sent = set()  # (verb, opt) already sent, so negotiation never loops
+    def reply(self, verb, opt):
+        if (verb, opt) in self.sent:
+            return b""
+        self.sent.add((verb, opt))
+        out = bytes([IAC, verb, opt])
+        if verb == WILL and opt == NAWS:
+            out += bytes([IAC, SB, NAWS]) + struct.pack(">HH", 80, 24) + bytes([IAC, SE])
+        return out
+    def subneg(self, sb):
+        if sb[:2] == bytes([TTYPE, 1]):   # SEND
+            return bytes([IAC, SB, TTYPE, 0]) + b"ANSI" + bytes([IAC, SE])
+        if sb[:2] == bytes([TSPEED, 1]):
+            return bytes([IAC, SB, TSPEED, 0]) + b"33600,33600" + bytes([IAC, SE])
+        return b""
+    def feed(self, data):
+        out, rep = bytearray(), bytearray()
+        for b in data:
+            if self.state == 0:
+                if b == IAC: self.state = 1
+                else: out.append(b)
+            elif self.state == 1:          # after IAC
+                if b == IAC: out.append(IAC); self.state = 0
+                elif b in (DO, DONT, WILL, WONT): self.cmd, self.state = b, 2
+                elif b == SB: self.sb, self.state = bytearray(), 3
+                else: self.state = 0       # NOP, GA, ...
+            elif self.state == 2:          # option byte
+                if self.cmd == DO: rep += self.reply(WILL if b in WE_DO else WONT, b)
+                elif self.cmd == WILL: rep += self.reply(DO if b in THEY_DO else DONT, b)
+                elif self.cmd == DONT: rep += self.reply(WONT, b)
+                else: rep += self.reply(DONT, b)
+                self.state = 0
+            elif self.state == 3:          # inside SB
+                if b == IAC: self.state = 4
+                else: self.sb.append(b)
+            elif self.state == 4:
+                if b == SE: rep += self.subneg(bytes(self.sb)); self.state = 0
+                else: self.sb.append(b); self.state = 3   # IAC IAC inside SB
+        return bytes(out), bytes(rep)
+
+def escape(data):
+    return data.replace(b"\xff", b"\xff\xff")
+
+def node1_user():
+    """Alias of the user on node 1 from Synchronet's node.dab and user.tab, or None."""
+    try:
+        with open(f"{SBBS}/ctrl/node.dab", "rb") as f:
+            rec = f.read(15)
+        status, usernum = rec[0], struct.unpack("<H", rec[3:5])[0]  # node_t, packed (src/sbbs3/nodedefs.h)
+        if status not in (3, 4) or not usernum:   # NODE_INUSE, NODE_QUIET
+            return None
+        with open(f"{SBBS}/data/user/name.dat", "rb") as f:
+            f.seek((usernum - 1) * 27); name = f.read(25)   # LEN_ALIAS 25 + CRLF, ETX-padded (userdat.c putusername)
+        return name.split(b"\x03")[0].decode("cp437").strip() or None
+    except (OSError, struct.error):
+        return None
+
+def self_test():
+    t = Telnet()
+    data, rep = t.feed(bytes([IAC, DO, TTYPE, IAC, WILL, ECHO, IAC, DO, 39]) + b"hi" + bytes([IAC, IAC]) +
+                       bytes([IAC, SB, TTYPE, 1, IAC, SE, IAC, DO, TTYPE]))
+    assert data == b"hi\xff", data
+    assert rep == bytes([IAC, WILL, TTYPE, IAC, DO, ECHO, IAC, WONT, 39, IAC, SB, TTYPE, 0]) + b"ANSI" + bytes([IAC, SE]), rep
+    d2, r2 = Telnet().feed(bytes([IAC]))          # split across reads
+    assert (d2, r2) == (b"", b"")
+    assert escape(b"a\xffb") == b"a\xff\xffb"
+    print("retro-sbbs-line self-test passed")
+
+def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
+    syslog.openlog("retro-sbbs-line")
+    lock = open(LOCK, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        try: os.write(3, b"outcome=busy\n")
+        except OSError: pass
+        syslog.syslog("node busy, call refused"); return
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    # bytes from before CONNECT (86Box sends caller ID at TCP connect), then the caller's first Enter
+    end = time.time() + 2
+    while select.select([0], [], [], max(0, end - time.time()))[0]:
+        if not os.read(0, 256): return
+    while True:
+        if not select.select([0], [], [], 120)[0]: return
+        b = os.read(0, 64)
+        if not b: return
+        if b"\r" in b or b"\n" in b: break
+    s = socket.create_connection(("127.0.0.1", PORT), 10); s.settimeout(None)
+    t, user = Telnet(), None
+    s.sendall(bytes([IAC, WILL, BINARY, IAC, DO, BINARY, IAC, DO, SGA]))
+    t.sent |= {(WILL, BINARY), (DO, BINARY), (DO, SGA)}
+    syslog.syslog("connected to Synchronet")
+    try:
+        while True:
+            r = select.select([0, s], [], [], 5)[0]
+            if not r and not user:
+                user = node1_user()
+            if 0 in r:
+                d = os.read(0, 4096)
+                if not d: break
+                s.sendall(escape(d))
+            if s in r:
+                d = s.recv(4096)
+                if not d: break
+                data, rep = t.feed(d)
+                if rep: s.sendall(rep)
+                if data: os.write(1, data)
+                if not user: user = node1_user()
+    except OSError:
+        pass
+    finally:
+        s.close()
+        if user:
+            try: os.write(3, f"user={user}\n".encode())
+            except OSError: pass
+        syslog.syslog(f"call ended (user {user})")
+
+if __name__ == "__main__":
+    main()

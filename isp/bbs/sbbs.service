@@ -1,0 +1,24 @@
+# Synchronet (Phase 7, D15): upstream install/systemd/sbbs.service (sbbs321e), without CAP_NET_BIND_SERVICE
+# (it only listens on 127.0.0.1:2323) and with loopback-only networking enforced by systemd as well.
+[Unit]
+Description=Synchronet BBS (RetroNet BBS, reached by modem through retro-sbbs-line)
+Documentation=http://wiki.synchro.net/
+After=syslog.target network-online.target
+
+[Service]
+Type=forking
+NotifyAccess=all
+Environment=SBBSCTRL=/sbbs/ctrl
+User=sbbs
+Group=sbbs
+ExecStart=/sbbs/exec/sbbs d
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=30
+LimitNOFILE=10000
+IPAddressAllow=localhost
+IPAddressDeny=any
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

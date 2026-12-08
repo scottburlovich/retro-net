@@ -63,19 +63,21 @@ bbs_call() {
     want=$(sha256sum /srv/retro-bbs/files/FOXTEST.TXT | cut -d' ' -f1)
     c=$(cdr_last 5550171); echo "T7-04 scripted CDR: $c"
     echo "$r" | python3 -I -c 'import json,sys; r=json.loads(sys.stdin.read()); w=sys.argv[1]
-ok=all(r.get(k) for k in ("welcome","read_sysop","posted","transfer_msg","goodbye","hung_up")) and r["rz_rc"]==0 and r["zmodem_sha256"]==w
-sys.exit(0 if ok else 1)' "$want" && echo "$c" | grep -q '"outcome": "connected"' \
-        && res T7-04s "PASS sign-up, read, post, ZMODEM download (sha256 match), goodbye; CDR connected" || res T7-04s "FAIL"
+ok=all(r.get(k) for k in ("main_menu","read_welcome","posted","listed_24480","goodbye","hung_up")) and r["rz_rc"]==0 and r["zmodem_sha256"]==w
+sys.exit(0 if ok else 1)' "$want" && echo "$c" | grep -qi "\"outcome\": \"connected\".*\"user\": \"$(echo "$r" | sed 's/.*"alias": "\([^"]*\)".*/\1/')\"" \
+        && res T7-04s "PASS Synchronet sign-up, welcome mail, post, ZMODEM download (sha256 match), logoff; CDR connected with the alias" || res T7-04s "FAIL"
 }
 
 t707() {
-    # BBS killed mid-call
-    python3 -I /tmp/t7_bbs_client.py --hold 20 > /tmp/t7hold.json & cp=$!; sleep 5
-    # only the BBS itself: retro-cdr's and socat's command lines name it too
-    pkill -9 -f '^/usr/bin/python3 -I /usr/local/bin/retro-bbs'; sleep 3
+    # BBS line killed mid-call, while it is connected to Synchronet (the client presses Enter at once)
+    python3 -I /tmp/t7_bbs_client.py --hold 25 > /tmp/t7hold.json & cp=$!; sleep 10
+    # only the line itself: retro-cdr's and socat's command lines name it too
+    pkill -9 -f '^/usr/bin/python3 -I /usr/local/bin/retro-sbbs-line'; sleep 10
     gone=$(kill -0 $cp 2>/dev/null && echo no || echo yes); wait $cp 2>/dev/null
-    orphans=$(pgrep -fc '^/usr/bin/python3 -I /usr/local/bin/retro-bbs|^sz ' || true); c=$(cdr_last 5550171)
-    echo "T7-07 bbs: client hung up=$gone orphans=$orphans cdr=$c"
+    orphans=$(pgrep -fc '^/usr/bin/python3 -I /usr/local/bin/retro-sbbs-line|^sz ' || true); c=$(cdr_last 5550171)
+    node=$(od -An -tu1 -N1 /sbbs/ctrl/node.dab | tr -d ' ')   # node_t status: 0 = waiting for a call
+    [ "$node" = 0 ] || orphans="$orphans+node1:$node"
+    echo "T7-07 bbs: client hung up=$gone orphans=$orphans node1=$node cdr=$c"
     # noise relay killed mid-call
     T4_PORT=5403 client_up 1 ""; b=$(wait_ip 1 120); pkill -9 -f '^/usr/bin/python3 -I /usr/local/sbin/retro-noise'; sleep 6
     held=$(leases_held); p=$(nas_pppd); ifs=$(ip -o link show | grep -c ' ppp' || true); client_down 1

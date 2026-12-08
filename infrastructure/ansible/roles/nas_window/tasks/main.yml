@@ -105,5 +105,40 @@
   register: build
   changed_when: "'Successfully' in build.stdout or 'naming to' in build.stderr"
 
-- name: Drop build-only packages (keep build-essential/libpcap-dev as Phase 2 did)
-  ansible.builtin.apt: {name: [libssl-dev, pkg-config], state: absent, purge: true}
+- name: Synchronet build dependencies (Phase 7, D15; wiki.synchro.net install:nix:prerequisites, text-only set)
+  ansible.builtin.apt:
+    install_recommends: false
+    name: [perl, zip, unzip, patch, pkg-config, git, libarchive-dev, libncurses-dev, libnspr4-dev, libcap-dev,
+           libssl-dev, libsqlite3-dev, python3, python-is-python3]
+
+- name: sbbs user (owns /sbbs; the BBS daemon runs as it)
+  ansible.builtin.user: {name: sbbs, system: true, home: /sbbs, create_home: false, shell: /usr/sbin/nologin, password: "!"}
+
+- name: /sbbs
+  ansible.builtin.file: {path: /sbbs, state: directory, owner: sbbs, group: sbbs, mode: "0750"}
+
+- name: Synchronet {{ sbbs_tag }} source (shallow, pinned)
+  ansible.builtin.git:
+    repo: https://gitlab.synchro.net/main/sbbs.git
+    version: "{{ sbbs_commit }}"
+    dest: /sbbs/repo
+    depth: 1
+    refspec: "refs/tags/{{ sbbs_tag }}"
+  become_user: sbbs
+
+- name: Build and install Synchronet into /sbbs (symlinked exec, no setcap, no X/GTK; serial make as upstream requires)
+  ansible.builtin.shell: |
+    set -o pipefail
+    cd /sbbs && make -f repo/install/install-sbbs.mk SBBSDIR=/sbbs SYMLINK=1 NOCAP=1 NO_X=1 NO_GTK=1 2>&1 | tee /sbbs/build.log | tail -20
+  args: {creates: /sbbs/exec/sbbs, executable: /bin/bash}
+  become_user: sbbs
+
+- name: Keep the libraries Synchronet links against when the -dev packages go
+  ansible.builtin.command: apt-mark manual libarchive13t64 libncursesw6 libnspr4 libcap2 libssl3t64 libsqlite3-0
+  changed_when: false
+
+- name: Drop build-only packages (keep build-essential/libpcap-dev as Phase 2 did; Synchronet's -dev set, Phase 7)
+  ansible.builtin.apt:
+    name: [libssl-dev, pkg-config, libarchive-dev, libncurses-dev, libnspr4-dev, libcap-dev, libsqlite3-dev, python-is-python3]
+    state: absent
+    purge: true
