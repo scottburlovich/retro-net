@@ -89,3 +89,19 @@ Findings:
 - INN writes Date `-0000`, which Python reads as a time with no zone. It is now taken as UTC, so the radacct lookup doesn't depend on the DB's timezone.
 - Python 3.13 dropped `nntplib`; `retro-abuse` speaks the few NNTP commands it needs itself.
 - Trial tickets #1–#3 (complaints about posts made from the NAS itself, so not linked to a customer) were left in the NOC as records.
+
+## Closeout
+| Item | Result |
+|---|---|
+| 11.1 speed per plan | passed (T11-1a..d) |
+| 11.8 outage drills | passed (T11-8 r1, dns, www, radius, modems) |
+| 11.2 online signup | passed (T11-2) |
+| 11.12 NOC wallboard | passed (T11-12) |
+| 11.3 shell accounts | passed (T11-3) |
+| 11.9 abuse desk | passed (T11-9) |
+| 11.4 IOS on Dynamips, 11.5 more subscriber OSes, 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy, 11.11 historic server OS | not tested: wait for owner media |
+| T1-N isolation (after the install window, gns3server restart, phonebook change) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked; lab listeners loopback only (`T11-N-20261208/`) |
+| Regression | passed: T4-01..04, T7-04s..07, T9-01..06 + T9-N, T6-01..06 (`T11-R-20261208/`). NAS play second run changed=0 |
+| Resources | VM 2 vCPU, 1011/2965 MB used, load 0.73; VM disk 4.5 of 14 GB; SHELL 1.4 MB, NEWS 21 MB, MAIL 20 MB; host 114 GiB free |
+
+Known limits: reloading nftables empties `signup_guests` (guests already online keep full access until they redial; the 20-minute timeout is only a backstop for stale entries); traffic generators run on demand only.

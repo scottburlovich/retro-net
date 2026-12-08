@@ -32,7 +32,8 @@ noc VM (Debian 13, isolated) 10.99.0.30 ── QEMU UDP socket link on 127.0.0.1
 | RADIUS AAA (FreeRADIUS + PostgreSQL), accounting, plans, `ispctl` | done (Phase 5) |
 | NOC VM: monitoring, graphs, logs, flows, config backups; customers, provisioning, billing, tickets | done (Phase 10) |
 | Phone numbers, true BUSY (local 86Box patch), noisy line, BBS with ZMODEM, call records | done (Phase 7) |
-| Second ISP + BGP transit, extras | approved (Phases 9, 11) |
+| Second ISP + BGP transit (BlueWave, T1, root DNS) | done (Phase 9) |
+| Extras: V.90/V.34 speed per plan, outage drills, online signup, NOC wallboard, shell accounts, abuse desk | done (Phase 11; IOS, more OSes, period apps, games, archive proxy, historic server OS wait for owner media) |
 
 Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
 [`decisions.md`](docs/decisions.md), [`tests.md`](docs/tests.md) and the phase reports.
