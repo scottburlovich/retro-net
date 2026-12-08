@@ -16,6 +16,8 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 
 ## Built or installed outside apt
 - ubridge 1.3.3: GNS3/ubridge tag v1.3.3 = a0ceba278173a629f299fd48424310d2b27c51a3, built in the VM, `/usr/local/bin/ubridge` root:root 755, caps `cap_net_admin,cap_net_raw,cap_bpf=ep`
+- dynamips 0.2.26 (Phase 11.4): GNS3/dynamips tag v0.2.26 = 240add2841957240133df4dfc06f6a30eb1d36b6, built in the VM with `DYNAMIPS_CODE=stable DYNAMIPS_ARCH=nojit`, `/usr/local/bin/dynamips` sha256 04f6ca5ce570a9e402de134c917cc45ea00836c439b25918bf764a8b4dc08812 (reports `0.2.26-nojit/Linux stable`). The arm64-JIT build that crashes is kept as `/usr/local/bin/dynamips-0.2.26-arm64jit` (sha256 6ca980ee45871d312ed32e6bc691d34a55ad8a96a89de6b7b38bed6cfddca61b) to reproduce the bug
+- Cisco IOS (owner media, not in git): `c2600-adventerprisek9-mz.124-15.T14.image` md5 483e3a579a5144ec23f2f160d4b0c0e2 (matches the shipped .md5sum), in `/var/lib/gns3/images/IOS/`; Idle-PC 0x8028043c
 - gns3-server 2.2.62: `pipx install gns3-server==2.2.62` as user `gns3` (`/var/lib/gns3/.local/bin/gns3server`)
 
 ## Container images (arm64)

@@ -90,6 +90,25 @@ Findings:
 - Python 3.13 dropped `nntplib`; `retro-abuse` speaks the few NNTP commands it needs itself.
 - Trial tickets #1–#3 (complaints about posts made from the NAS itself, so not linked to a customer) were left in the NOC as records.
 
+## 11.4 IOS on Dynamips (Phase 2b / E8, Phase 9 branch) — passed, with the JIT off
+This was wrongly listed as waiting for media in the first closeout: the owner's image was already in `retro-net-media` (`Cisco 2600.zip`, recorded in research.md).
+
+E8 (`T11-4-20261208/`):
+- **Build:** dynamips v0.2.26 (pinned tag) built in an install window, first with the new arm64 JIT. Window closed: egress blocked again.
+- **JIT:** segfault (exit 139) a second after the simulation starts (`e8-jit-segfault.txt`). With `-j` the image boots (`e8-nojit.txt`: IOS 12.4(15)T14, Cisco 2621XM, 117 MB RSS). GNS3 runs dynamips in hypervisor mode, where the JIT is always on, so the lab build is `DYNAMIPS_ARCH=nojit` (second window, `build-nojit.log`).
+- **Idle-PC:** without one, an idle router takes 100 % of a core. dynamips' console hot-PC list (`e8-idlepc-proposals.txt`) gave the candidates; 0x8028043c and 0x80280a88 both bring it to 16–17 % (`e8-idlepc-trials.txt`); top shows about 10 % in GNS3.
+- **Forwarding:** at least 16 Mbit/s through R2 (10 MiB WWW2 → ISP2 NAS) and 16–72 ms ping (`e8-forwarding.txt`). That is far above 56k lines; the interpreter's jitter is visible but harmless.
+
+R2 swap and tests:
+- `labctl topology up` retired the FRR R2 (stopped, unlinked, renamed `R2-retired`) and added the IOS R2 on the same three links, with the 40 ms backbone filter (`topology-up.log`). BGP to T1 came up at once (`r2-first-look.txt`).
+- T9 with IOS R2 (`t9-ios-r2.txt`, `t906-ios-rerun.txt`, clean full run `t9-ios-r2-final.txt`; regressions `t4-`, `t7-`, `t6-regression.txt`, NAS play changed=0): T9-01..05 and T9-N passed first time. T9-06 failed once because IOS waits 30 s between eBGP updates; with 40 s waits it passed. T9-N for R2: no default route, pings to 1.1.1.1 and the QEMU host fail.
+
+Findings:
+- dynamips 0.2.26's arm64 PPC32 JIT crashes on this image (Discrepancy 17 in research.md). Not reported upstream yet.
+- dynamips builds its instruction lookup tables (about a minute) on first start; the console isn't up until then.
+- The dynamips build packages were purged afterwards, and `libpcap-dev`, which the role had kept since Phase 2, went with them. Runtime libraries are still there; the role's package list puts `libpcap-dev` back at the next install window.
+- The Ansible install-window role now builds the same nojit dynamips from the pinned tag.
+
 ## Closeout
 | Item | Result |
 |---|---|
@@ -99,7 +118,8 @@ Findings:
 | 11.12 NOC wallboard | passed (T11-12) |
 | 11.3 shell accounts | passed (T11-3) |
 | 11.9 abuse desk | passed (T11-9) |
-| 11.4 IOS on Dynamips, 11.5 more subscriber OSes, 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy, 11.11 historic server OS | not tested: wait for owner media |
+| 11.4 IOS on Dynamips | passed: E8, T9 with IOS R2 (JIT off, see 11.4) |
+| 11.5 more subscriber OSes, 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy, 11.11 historic server OS | not tested: wait for owner media |
 | T1-N isolation (after the install window, gns3server restart, phonebook change) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked; lab listeners loopback only (`T11-N-20261208/`) |
 | Regression | passed: T4-01..04, T7-04s..07, T9-01..06 + T9-N, T6-01..06 (`T11-R-20261208/`). NAS play second run changed=0 |
 | Resources | VM 2 vCPU, 1011/2965 MB used, load 0.73; VM disk 4.5 of 14 GB; SHELL 1.4 MB, NEWS 21 MB, MAIL 20 MB; host 114 GiB free |

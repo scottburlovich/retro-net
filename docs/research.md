@@ -106,7 +106,7 @@ Status: **V** verified · **P** partly · **W** brief claim wrong/outdated · **
 | Docker nodes | V / E6 | Containers created `NetworkDisabled:true`, interfaces = ubridge **TAP** moved into netns; no docker0/iptables use → restricted Docker daemon is plausible (candidate) | G3/gns3server/compute/docker/docker_vm.py#L384-L396, #L978-L1011 |
 | Bind addresses | P | `[Server] host` = API + consoles bind; keep `allow_remote_console=False`; **UDP tunnel ports 20000-30000 always bind 0.0.0.0** → firewall non-mgmt ifaces | G3/gns3server/web/web_server.py#L338; compute/port_manager.py#L42-L43, #L84-L102 |
 | Cloud node | V | On a Linux bridge, GNS3 adds a `gns3tap*` TAP to it; else raw AF_PACKET on iface | G3/gns3server/compute/builtin/nodes/cloud.py#L336-L357 |
-| Dynamips arm64 | **W** (brief/plan outdated) | **v0.2.26 (2026-11-30) adds arm64 JIT** for MIPS64 and PPC32; CI builds linux-arm64. Older builds (PPA 0.2.25) interpret. Platforms c1700, c2600 (PPC32), c2691, c3600, c3725, c3745, c7200 (MIPS64). No benchmarks; c7200 needs Idle-PC → E8 must use ≥0.2.26 built from source | DYN ChangeLog; stable/mips64_arm64_trans.c; .github ci-build.yml#L65-L67 |
+| Dynamips arm64 | **W** (brief/plan outdated) | **v0.2.26 (2026-11-30) adds arm64 JIT** for MIPS64 and PPC32; CI builds linux-arm64. Older builds (PPA 0.2.25) interpret. Platforms c1700, c2600 (PPC32), c2691, c3600, c3725, c3745, c7200 (MIPS64). No benchmarks; c7200 needs Idle-PC → E8 must use ≥0.2.26 built from source. **E8 (2026-12-08): the PPC32 JIT crashes on the c2600 image; the interpreter build runs it (Discrepancy 3.17)** | DYN ChangeLog; stable/mips64_arm64_trans.c; .github ci-build.yml#L65-L67 |
 | FRR images | V | `quay.io/frrouting/frr:10.7.1` (2026-08-26) multi-arch incl. arm64 | quay.io API |
 
 ### Third-party modem projects (P0-17)
@@ -129,6 +129,7 @@ Not re-verified in depth (not on the core path). Brief §5.4 stands: Heddle term
 14. **Win98 SE ISO not bootable** (local check 2026-12-04): `Windows 98 SE (101 - Retail Full).iso` has no El Torito boot record (sector 17 is a Joliet SVD). Install boots from a DOS 6.22 Disk 1 floppy with OAKCDROM.SYS added (runbook).
 15. **S3 card names**: `stealth64v_pci` and `px_trio64vplus_pci` are BIOS option names, not `gfxcard` values. The Trio64V+ PCI card is `s3_trio64vplus_pci` (src/video/vid_s3.c@4fef696a#L13126-13137).
 16. **Sandbox `(deny network*)` does not stop DNS** (local test 2026-12-06): 86Box resolves dial strings with `gethostbyname` (src/qt/win_netsocket.c@4fef696a, `plat_netsocket_connect`), which talks to mDNSResponder over a unix socket. Allowing all unix sockets let `ATDTisolation-probe.example.com` put `A? ISOLATION-PROBE.EXAMPLE.COM` on en0 (tests/evidence/T1-N-20261206/run1). Fixed by denying the mDNSResponder socket path (D3).
+17. **Dynamips arm64 JIT (Phase 11.4, measured 2026-12-08)**: v0.2.26 built with the arm64 recompilers (`DYNAMIPS_CODE=stable`) segfaults (exit 139) within a second of starting the c2600 / 2621XM simulation with IOS 12.4(15)T14 (`T11-4-20261208/e8-jit-segfault.txt`); with `-j` the same image boots. The JIT can't be turned off for hypervisor-mode VMs (`stable/vm.c:364` sets `jit_use = JIT_SUPPORT`; only the CLI `-j` clears it), so the lab builds `DYNAMIPS_ARCH=nojit`. Not yet reported upstream.
 
 ## 4. Open experiments (cannot be settled by desk research)
 | ID | Question |

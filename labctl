@@ -302,7 +302,7 @@ def main():
             f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t11_speed.sh {opt('--only', 'all')}'", cwd=REPO)
     elif c == "test" and rest[:1] == ["t9"]:
         h = opt("--host", "retrolab")
-        run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t9.sh {h}:/tmp/ && "
+        run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t9.sh tests/ios_con.py {h}:/tmp/ && "
             f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t9.sh {opt('--only', 'all')}'", cwd=REPO)
     elif c == "test" and rest[:1] == ["isolation"] and len(rest) == 3:
         run(["python3", f"{REPO}/tests/t1n_auto.py", rest[1], rest[2]], env={**os.environ, "RETRO_86BOX": AUTO86})

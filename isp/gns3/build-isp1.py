@@ -4,7 +4,7 @@
   [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66, SHELL .23 (10.65.0.0/24)
                                R1 eth2 -- [SW2] -- AAA .12 (FreeRADIUS), DB .54 (PostgreSQL)   (backend 10.65.1.0/24, Phase 5)
                                R1 eth3 -- eth0 [T1 transit AS64600] eth2 -- ROOT .test DNS 10.80.0.53     (Phase 9)
-  [Cloud br-isp2-up] -- eth0 [R2 AS64602] eth2 -- eth1 T1;  R2 eth1 -- [SW3] -- DNS2 .53, WWW2 .80 (10.67.0.0/24)
+  [Cloud br-isp2-up] -- Fa0/0 [R2 IOS 2621XM AS64602] Fa1/0 -- eth1 T1;  R2 Fa0/1 -- [SW3] -- DNS2 .53, WWW2 .80 (10.67.0.0/24)
 
 Usage: build-isp1.py [--dry-run] up | down      (run from the repo root; auth from local/secrets/gns3.env)
   up    creates the project, or reconciles an existing one: adds missing nodes and links, sets adapter counts, and
@@ -81,8 +81,12 @@ NODES = {
                                               "etc/network/interfaces": T + "root/interfaces"}),
     "Cloud-NAS2": {"node_type": "cloud", "properties": {"ports_mapping": [
         {"interface": "br-isp2-up", "name": "br-isp2-up", "port_number": 0, "type": "ethernet"}]}},
-    "R2": docker("retro-r1:1", 3, ["/etc/frr"], {"etc/frr/frr.conf": B + "r2/frr.conf", "etc/frr/daemons": B + "r2/daemons",
-                                                  "etc/frr/vtysh.conf": B + "r2/vtysh.conf"}),
+    # Phase 11.4 (D21): R2 is a Cisco 2621XM on dynamips (IOS 12.4(15)T14); Fa0/0 = adapter 0 port 0, Fa0/1 = 0/1,
+    # NM-1FE-TX Fa1/0 = adapter 1. Console telnet on 5030 (GNS3 host 10.0.2.15, inside the VM; not forwarded).
+    # The FRR R2 it replaced is kept stopped and unlinked as "R2-retired" (inverse: isp2/r2/frr.conf, git history).
+    "R2": {"node_type": "dynamips", "console": 5030, "console_type": "telnet", "properties": {
+        "platform": "c2600", "chassis": "2621XM", "image": "c2600-adventerprisek9-mz.124-15.T14.image", "ram": 256,
+        "idlepc": "0x8028043c", "slot1": "NM-1FE-TX", "startup_config_content": open(B + "r2/ios-startup.cfg").read()}},
     "SW3": {"node_type": "docker", "properties": {"image": FRR, "adapters": 4, "console_type": "none",
             "start_command": "sh -c 'ip link add br0 type bridge; for i in 0 1 2 3; do ip link set eth$i master br0; "
                              "ip link set eth$i up; done; ip link set br0 up; exec sleep infinity'"}},
@@ -99,11 +103,11 @@ LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
          (("SW1", 1, 0), ("DNS", 0, 0)), (("SW1", 2, 0), ("WWW", 0, 0)), (("SW1", 3, 0), ("MAIL", 0, 0)),
          (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0)), (("SW1", 6, 0), ("SHELL", 0, 0)),
          (("R1", 2, 0), ("SW2", 0, 0)), (("SW2", 1, 0), ("AAA", 0, 0)), (("SW2", 2, 0), ("DB", 0, 0)),
-         (("R1", 3, 0), ("T1", 0, 0)), (("T1", 1, 0), ("R2", 2, 0)), (("T1", 2, 0), ("ROOT", 0, 0)),
-         (("Cloud-NAS2", 0, 0), ("R2", 0, 0)), (("R2", 1, 0), ("SW3", 0, 0)),
+         (("R1", 3, 0), ("T1", 0, 0)), (("T1", 1, 0), ("R2", 1, 0)), (("T1", 2, 0), ("ROOT", 0, 0)),
+         (("Cloud-NAS2", 0, 0), ("R2", 0, 0)), (("R2", 0, 1), ("SW3", 0, 0)),
          (("SW3", 1, 0), ("DNS2", 0, 0)), (("SW3", 2, 0), ("WWW2", 0, 0))]
 # GNS3 link filters (ubridge): historic line speeds on the backbone (Phase 9, T9-07). delay = [ms, jitter ms]
-FILTERS = {(("T1", 1, 0), ("R2", 2, 0)): {"delay": [40, 0]}}
+FILTERS = {(("T1", 1, 0), ("R2", 1, 0)): {"delay": [40, 0]}}
 POS = {"Cloud-NAS": (-300, 0), "R1": (-100, 0), "SW1": (100, 0), "DNS": (300, -160), "WWW": (300, -60),
        "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240), "SHELL": (300, 340),
        "SW2": (-100, 200), "AAA": (-200, 340), "DB": (0, 340),
@@ -161,7 +165,7 @@ def up(dry):
     for n, spec in NODES.items():
         x, y = POS[n]
         body = {"name": n, "node_type": spec["node_type"], "compute_id": "local", "x": x, "y": y,
-                "properties": spec.get("properties", {})}
+                "properties": spec.get("properties", {})} | {k: spec[k] for k in ("console", "console_type") if k in spec}
         ids[n] = api("POST", f"/projects/{pid}/nodes", body)["node_id"]
     for a, b in LINKS:
         api("POST", f"/projects/{pid}/links", {"nodes": [
@@ -184,11 +188,19 @@ def reconcile(pid):
     api("POST", f"/projects/{pid}/open", {})
     have = {nd["name"]: nd for nd in api("GET", f"/projects/{pid}/nodes")}
     new, touch, resized = [], set(), False
+    for n, spec in NODES.items():   # a node whose type changed (Phase 11.4: R2 FRR -> IOS) is retired, never deleted
+        if n in have and have[n]["node_type"] != spec["node_type"]:
+            nid = have.pop(n)["node_id"]
+            api("POST", f"/projects/{pid}/nodes/{nid}/stop", {})
+            for lk in api("GET", f"/projects/{pid}/nodes/{nid}/links"):
+                api("DELETE", f"/projects/{pid}/links/{lk['link_id']}")
+            api("PUT", f"/projects/{pid}/nodes/{nid}", {"name": f"{n}-retired"}); print(f"{n}: retired as {n}-retired")
     for n, spec in NODES.items():
         if n not in have:
             x, y = POS[n]
             have[n] = api("POST", f"/projects/{pid}/nodes", {"name": n, "node_type": spec["node_type"], "compute_id": "local",
-                                                            "x": x, "y": y, "properties": spec.get("properties", {})})
+                                                            "x": x, "y": y, "properties": spec.get("properties", {})}
+                          | {k: spec[k] for k in ("console", "console_type") if k in spec})
             new.append(n); print("added node", n)
             continue
         want = spec.get("properties", {}).get("adapters")
@@ -229,7 +241,9 @@ def reconcile(pid):
     if resized:   # a docker node recreated with more adapters keeps its old links only on paper (Phase 9: R1's eth0-2
         api("POST", f"/projects/{pid}/close", {})     # carried nothing); reopening rebuilds every link from the project
         api("POST", f"/projects/{pid}/open", {})
-    api("POST", f"/projects/{pid}/nodes/start", {})   # every node, so one stopped by an interrupted run comes back
+    for nd in api("GET", f"/projects/{pid}/nodes"):   # every node, so one stopped by an interrupted run comes back
+        if not nd["name"].endswith("-retired") and nd["status"] != "started":
+            api("POST", f"/projects/{pid}/nodes/{nd['node_id']}/start", {})
     time.sleep(3)
     print({nd["name"]: nd["status"] for nd in api("GET", f"/projects/{pid}/nodes")})
     print("project", pid, "reconciled:", sorted(touch | set(new)) or "no change")

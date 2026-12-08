@@ -74,6 +74,25 @@
     setcap cap_net_admin,cap_net_raw,cap_bpf=ep /usr/local/bin/ubridge
   args: {creates: /usr/local/bin/ubridge}
 
+- name: dynamips build dependencies (Phase 11.4; dropped again below)
+  ansible.builtin.apt: {name: [cmake, libelf-dev], install_recommends: false}
+
+- name: dynamips {{ dynamips_tag }} source (pinned)
+  ansible.builtin.git:
+    repo: https://github.com/GNS3/dynamips
+    version: "{{ dynamips_commit }}"
+    dest: /usr/local/src/dynamips
+    depth: 1
+    refspec: "refs/tags/{{ dynamips_tag }}"
+
+- name: Build dynamips without JIT (interpreter; D21) into /usr/local/bin
+  ansible.builtin.shell: |
+    set -e
+    cmake -S /usr/local/src/dynamips -B /usr/local/src/dynamips/build -DDYNAMIPS_CODE=stable -DDYNAMIPS_ARCH=nojit
+    make -C /usr/local/src/dynamips/build -j2
+    install -m 0755 -o root -g root /usr/local/src/dynamips/build/stable/dynamips /usr/local/bin/dynamips
+  args: {creates: /usr/local/bin/dynamips}
+
 - name: gns3 service user (only member of the docker group)
   ansible.builtin.user: {name: gns3, system: true, home: /var/lib/gns3, shell: /usr/sbin/nologin, groups: docker}
 
@@ -133,12 +152,13 @@
   args: {creates: /sbbs/exec/sbbs, executable: /bin/bash}
   become_user: sbbs
 
-- name: Keep the libraries Synchronet links against when the -dev packages go
-  ansible.builtin.command: apt-mark manual libarchive13t64 libncursesw6 libnspr4 libcap2 libssl3t64 libsqlite3-0
+- name: Keep the libraries Synchronet and dynamips link against when the -dev packages go
+  ansible.builtin.command: apt-mark manual libarchive13t64 libncursesw6 libnspr4 libcap2 libssl3t64 libsqlite3-0 libelf1t64
   changed_when: false
 
 - name: Drop build-only packages (keep build-essential/libpcap-dev as Phase 2 did; Synchronet's -dev set, Phase 7)
   ansible.builtin.apt:
-    name: [libssl-dev, pkg-config, libarchive-dev, libncurses-dev, libnspr4-dev, libcap-dev, libsqlite3-dev, python-is-python3]
+    name: [libssl-dev, pkg-config, libarchive-dev, libncurses-dev, libnspr4-dev, libcap-dev, libsqlite3-dev, python-is-python3,
+           cmake, libelf-dev]   # cmake, libelf-dev: dynamips (Phase 11.4); libelf1 stays as a dependency of the binary
     state: absent
     purge: true

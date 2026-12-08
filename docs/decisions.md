@@ -152,3 +152,10 @@ ipparam isp1-line1
 - Linking: a posting-host IP in the complaint (INN's `Injection-Info`, only 10.64/10.65 addresses) and its Date are looked up in radacct; the account that held that address then gives the ticket's customer.
 - Generators, all synthetic and on demand (no timer, so the news spool doesn't grow forever): `--spam N` (run inside a subscriber's netns), `--chatter N` (ordinary Usenet traffic), `--complain` (a made-up BlueWave reader mails abuse@ once per spam article).
 - Inverse: disable `retro-abuse.timer` and remove the script; tickets stay as records.
+
+## D21 — Phase 11.4 IOS on Dynamips: R2 becomes a Cisco 2621XM · Accepted (owner: "All phases including 11's additional ideas approved"; D7 build approval; built 2026-12-08)
+- dynamips v0.2.26 is built from the pinned tag in an install window. Its new arm64 PPC32 JIT crashes on the owner's c2600 image, and GNS3's hypervisor mode can't switch the JIT off, so the build is `DYNAMIPS_ARCH=nojit` (interpreter). With Idle-PC 0x8028043c (found from dynamips' own hot-PC list, then checked) an idle router uses 10–17 % of one core instead of 100 %; it forwards about 16 Mbit/s, far above the dial-up lines behind it.
+- ISP2's R2 is now that IOS router: same addresses, links, prefix-lists and eBGP to T1, in IOS syntax (`isp2/r2/ios-startup.cfg`), so T9 now tests FRR ↔ IOS eBGP as Phase 9's branch planned. The console is telnet on 5030 at the GNS3 host address inside the VM (not forwarded to the Mac); vty access is off. The tests drive it with `tests/ios_con.py`.
+- IOS keeps its default 30 s eBGP advertisement interval, so a re-announcement takes about 31 s (FRR: about 1 s); T9-06 waits 40 s.
+- The FRR R2 node is kept stopped and unlinked as `R2-retired`; `build-isp1.py` retires a node whose type changes instead of deleting it.
+- Inverse: restore R2's FRR spec and links in `build-isp1.py` (git history), delete the dynamips R2 and rename `R2-retired` to R2, then `labctl topology up`; remove `/usr/local/bin/dynamips*` and the image.

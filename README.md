@@ -33,7 +33,8 @@ noc VM (Debian 13, isolated) 10.99.0.30 ── QEMU UDP socket link on 127.0.0.1
 | NOC VM: monitoring, graphs, logs, flows, config backups; customers, provisioning, billing, tickets | done (Phase 10) |
 | Phone numbers, true BUSY (local 86Box patch), noisy line, BBS with ZMODEM, call records | done (Phase 7) |
 | Second ISP + BGP transit (BlueWave, T1, root DNS) | done (Phase 9) |
-| Extras: V.90/V.34 speed per plan, outage drills, online signup, NOC wallboard, shell accounts, abuse desk | done (Phase 11; IOS, more OSes, period apps, games, archive proxy, historic server OS wait for owner media) |
+| Extras: V.90/V.34 speed per plan, outage drills, online signup, NOC wallboard, shell accounts, abuse desk | done (Phase 11; more OSes, period apps, games, archive proxy, historic server OS wait for owner media) |
+| Cisco IOS 12.4 (2621XM on dynamips) as ISP2's router, eBGP with FRR | done (Phase 11.4) |
 
 Plans, decisions and gate reports live in [`docs/`](docs/): start with [`plan.md`](docs/plan.md),
 [`decisions.md`](docs/decisions.md), [`tests.md`](docs/tests.md) and the phase reports.
