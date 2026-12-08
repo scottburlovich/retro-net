@@ -46,6 +46,8 @@ def main():
             for l in rep:  # EOF when every holder of fd 3 has closed it or exited
                 info.update(kv.split("=", 1) for kv in l.split() if "=" in kv)
         rc = child.wait()
+        if info.get("line"):  # Phase 11.1: retro-shape's upload ifb (no ip-down after kill -9); absent = no-op
+            subprocess.run(["ip", "link", "del", f"ifb-l{info['line']}"], stderr=subprocess.DEVNULL, check=False)
     user, outcome = ppp_result(info) if "line" in info else (None, None)
     outcome = info.get("outcome") or outcome or ("busy" if cmd == ["--busy"] else
                                                   "connected" if info.get("user") else "dropped")

@@ -25,7 +25,15 @@
     backup: true
   loop: "{{ nas_files }}"
   loop_control: {label: "{{ item.dest }}"}
-  notify: "{{ item.notify | default(omit) }}"
+  register: nas_copy
+
+# A looped task's templated notify fired every listed handler on any change (it restarted GNS3 and the isp2 netns
+# for a peer-file edit): notify only the handlers of the files that changed.
+- name: Handlers for the NAS files that changed
+  ansible.builtin.debug: {msg: "{{ nas_notify }}"}
+  vars: {nas_notify: "{{ nas_copy.results | selectattr('changed') | map(attribute='item') | selectattr('notify', 'defined') | map(attribute='notify') | unique | list }}"}
+  changed_when: nas_notify | length > 0
+  notify: "{{ nas_notify }}"
 
 - name: T1-10 transparency file (bytes 0..255 x256)
   ansible.builtin.shell: python3 -I -c 'import sys; sys.stdout.buffer.write(bytes(range(256))*256)' > /srv/www-test/allbytes.dat

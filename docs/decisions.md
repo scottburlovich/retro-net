@@ -121,3 +121,11 @@ ipparam isp1-line1
 - **ISP2 accounts are local CHAP** (`/etc/ppp/chap-secrets`, server `bluewave`, from `tools/isp2-seed.py`), not a second `retro-aaa`. ISP1's pppd uses the RADIUS plugin and ignores the file. ISP2 has no MAIL node.
 - **eBGP policy:** every session has explicit in and out prefix-lists that allow only the lab aggregates. FRR enforces RFC 8212 (`bgp ebgp-requires-policy`), so a peer with no out policy is sent nothing; T9-06 swaps in a temporary permit-all list instead of removing the filter.
 - **Link filter:** T1–R2 has a GNS3 delay filter of 40 ms (`FILTERS` in `build-isp1.py`, applied by the reconcile). ubridge delays each direction, so the RTT rises by about 80 ms.
+
+## D17 — Phase 11.1 speed profiles: RADIUS Filter-Id + tc at ip-up · Accepted (owner: "All phases including 11's additional ideas approved"; built 2026-12-08)
+- The plan's RADIUS reply sets `Filter-Id` (a standard attribute already in pppd's dictionary): `unlimited` = `v90`, `hobbyist` = `v34`; `lab` and `t60` stay unshaped. pppd's `radattr.so` writes the reply to `/var/run/radattr.pppN`.
+- `retro-shape` (ip-up.d/ip-down.d) puts tbf on pppN egress (down) and, through an ifb named per line (`ifb-l<K>`), on pppN ingress (up). v90 = 48 000/31 200 bit/s, v34 = 33 600 both ways. ISP2 (local CHAP, no plans) is never shaped.
+- Throughput simulation, not modulation: 86Box still paces the serial port at the machine's baud and reports that rate in CONNECT.
+- The queue is 10 s of line rate. V.42 flow control never dropped data, so dial-up queued instead (the familiar lag). A 2–9 packet queue lost a third of an upload to slow-start overshoot.
+- Cleanup: ip-down deletes the ifb. After `kill -9` (no ip-down), `retro-cdr` deletes `ifb-l<line>` when the call ends, and the next call on that line replaces a stale one.
+- Inverse: remove `plugin radattr.so`, the two hooks and the Filter-Id rows; retro-cdr's delete is then a no-op.

@@ -1,0 +1,33 @@
+#!/bin/sh
+# /etc/ppp/ip-up.d/retro-shape and /etc/ppp/ip-down.d/retro-shape (Phase 11.1): per-plan modem speed for ISP1 calls.
+# Throughput simulation, not modulation (86Box still paces the serial port at the machine's baud).
+# The plan's RADIUS reply carries Filter-Id = speed profile; radattr.so writes it to /var/run/radattr.<iface>.
+#   v90: 48000 bit/s down, 31200 up      v34: 33600 both ways      none or unknown: unshaped
+# Down = tbf on pppN egress. Up = pppN ingress mirred to ifb-l<line>, tbf there. ifb is named per line, so a stale
+# one (pppd killed -9: no ip-down) is replaced by the next call on that line; retro-cdr also deletes it at hang-up.
+# Args: iface tty speed local remote ipparam.  Inverse: remove both links; retro-cdr's cleanup is a no-op without them.
+# Self-test: retro-shape --self-test
+set -u
+profile() { case "$1" in v90) echo "48000 31200" ;; v34) echo "33600 33600" ;; *) echo "" ;; esac; }
+if [ "${1:-}" = --self-test ]; then
+    [ "$(profile v90)" = "48000 31200" ] && [ "$(profile v34)" = "33600 33600" ] && [ -z "$(profile x)" ] \
+        && echo "retro-shape self-test passed" && exit 0; echo "retro-shape self-test FAILED"; exit 1
+fi
+IF=$1; case "${6:-}" in isp1-line*) K=${6#isp1-line} ;; *) exit 0 ;; esac   # NAS-side ISP1 calls only
+IFB=ifb-l$K
+case "$0" in
+    *ip-down*) ip link del "$IFB" 2>/dev/null; exit 0 ;;   # pppN and its qdiscs vanish with the interface
+esac
+ip link del "$IFB" 2>/dev/null   # stale from a killed call on this line
+P=$(awk '$1=="Filter-Id"{print $2}' "/var/run/radattr.$IF" 2>/dev/null)
+set -- $(profile "$P")
+[ $# = 2 ] || { logger -t retro-shape "$IF line$K: profile '${P}' unshaped"; exit 0; }
+modprobe ifb numifbs=0 2>/dev/null
+# queue = 10 s of line rate: V.42 flow control never dropped, the backlog sat in modem and NAS buffers (dial-up lag).
+# A 400 ms or 3 s queue (2-9 packets) lost a third of the upload to slow-start overshoot (T11-1 runs 1-2)
+tc qdisc replace dev "$IF" root tbf rate "${1}bit" burst 1600 latency 10s
+ip link add "$IFB" type ifb && ip link set "$IFB" up
+tc qdisc add dev "$IFB" root tbf rate "${2}bit" burst 1600 latency 10s
+tc qdisc add dev "$IF" handle ffff: ingress
+tc filter add dev "$IF" parent ffff: matchall action mirred egress redirect dev "$IFB"
+logger -t retro-shape "$IF line$K: profile $P down ${1} up ${2} bit/s"

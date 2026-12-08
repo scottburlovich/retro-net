@@ -4,6 +4,7 @@ nopersist
 require-chap         # MD5-CHAP default since 2026-12-06 (PAP passed T1-04). Never noauth.
 plugin radius.so     # Phase 5: CHAP checked by retro-aaa (10.65.1.12); accounting Start/Interim/Stop
 radius-config-file /etc/ppp/radius/radiusclient.conf
+plugin radattr.so    # Phase 11.1: reply attributes to /var/run/radattr.pppN (Filter-Id = speed profile for retro-shape)
 refuse-eap
 name retronas
 # local:remote address comes from retro-lease (one of 10.64.1.10-13 per line)

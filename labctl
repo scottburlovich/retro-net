@@ -10,7 +10,7 @@
   labctl subscriber add NAME --from DIR [--baud N]  APFS-clone a machine, own phonebook, baud
   labctl phonebooks                               machines/templates/phonebook.txt to every machine (old: .bak)
   labctl checkpoint NAME | restore NAME            D8: all machines stopped; restore moves live copies aside
-  labctl test vm-egress|t4|t7|t9 [--host H] [--only T]|isolation MACHINE  isolation and line tests
+  labctl test vm-egress|t4|t7|t9|t11 [--host H] [--only T]|isolation MACHINE  isolation and line tests
 """
 import os, plistlib, shutil, subprocess, sys, time
 
@@ -281,6 +281,10 @@ def main():
         h = opt("--host", "retrolab")
         run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t7_lines.sh tests/t7_bbs_client.py {h}:/tmp/ && "
             f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t7_lines.sh {opt('--only', 'all')}'", cwd=REPO)
+    elif c == "test" and rest[:1] == ["t11"]:
+        h = opt("--host", "retrolab")
+        run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t11_speed.sh {h}:/tmp/ && "
+            f"ssh -F local/ssh_config -o BatchMode=yes {h} 'sudo sh /tmp/t11_speed.sh {opt('--only', 'all')}'", cwd=REPO)
     elif c == "test" and rest[:1] == ["t9"]:
         h = opt("--host", "retrolab")
         run(f"scp -F local/ssh_config -q tests/t4_lines.sh tests/t9.sh {h}:/tmp/ && "

@@ -37,6 +37,8 @@ nas_files:
   - {src: isp/ppp/retro-lease, dest: /usr/local/sbin/retro-lease, mode: "0755"}
   - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-up.d/retro-session, mode: "0755"}
   - {src: isp/ppp/retro-session, dest: /etc/ppp/ip-down.d/retro-session, mode: "0755"}
+  - {src: isp/ppp/retro-shape, dest: /etc/ppp/ip-up.d/retro-shape, mode: "0755"}     # Phase 11.1
+  - {src: isp/ppp/retro-shape, dest: /etc/ppp/ip-down.d/retro-shape, mode: "0755"}
   - {src: isp/ppp/systemd/retro-line1.service, dest: /etc/systemd/system/retro-line1.service, mode: "0644", notify: restart lines}
   # Phase 7: numbers, call records, noisy line, BBS, busy number
   - {src: isp/ppp/retro-cdr, dest: /usr/local/sbin/retro-cdr, mode: "0755"}

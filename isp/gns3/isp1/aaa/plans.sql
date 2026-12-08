@@ -13,4 +13,6 @@ INSERT INTO radgroupreply (groupname, attribute, op, value) VALUES
   ('unlimited', 'Acct-Interim-Interval', ':=', '300'),
   ('lab',       'Acct-Interim-Interval', ':=', '60'),   -- t4c1..6 scripted clients: no limits; short interim for T5-03
   ('t60',       'Session-Timeout',       ':=', '60'),
-  ('t60',       'Acct-Interim-Interval', ':=', '300');
+  ('t60',       'Acct-Interim-Interval', ':=', '300'),
+  ('hobbyist',  'Filter-Id',             ':=', 'v34'),  -- Phase 11.1 speed profile (retro-shape): 33.6k both ways
+  ('unlimited', 'Filter-Id',             ':=', 'v90');  -- 48k down / 31.2k up; lab and t60 stay unshaped
