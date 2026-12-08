@@ -44,3 +44,12 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 - Phase 9: no new images or packages. T1 and R2 run `retro-r1:1`, ROOT and DNS2 `retro-dns:1`, WWW2 `retro-www:1`, SW3 the FRR digest (D16)
 - Phase 11.3: retro-shell:1 (`isp/services/shell/`, Alpine digest above): alpine 2.26-r5, irssi 1.4.5-r9, lynx 2.9.3-r0, busybox-extras 1.38.0-r9 (`tests/evidence/T11-3-20261208/window.log`); local image id 15d493d6132f after two offline COPY-layer rebuilds
 - 86Box local build `86Box-local-auto` (Phase 7): b0d8a70 + `tools/modem-sound/modem_sound.patch` + `tools/modem-busy/busy.patch` (patch sha256 95d4f831…edabf), `AUTOMATION=ON`, binary sha256 cb8692f3a18a53242389d44d26712402113aa37523c2b9fa74725c0f68775792. Previous build: `86Box-local-auto-p10`.
+
+## Phase 11.5 subscriber media (sha256; owner folder `../retro-net-media`, not committed)
+- `Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5).7z` 3e5916663284e39e793ef1dbec61c7893b20ece3a7a2847946f0b6624603d76f (owner)
+- `Microsoft Windows 3.1 (3.10.103) (3.5).7z` 1669bd0a505024ed1b852c1d77a71fcbcbd6dcf4fddd78163e780c7778225cd5 (owner)
+- `Trumpet Winsock 3.0 (5.25).7z` 7f67200b39df23c1511bb5db73d58e978631d4b5d08d00b095c9e03eac0601da (owner)
+- `linux/debian-2.2/debian-2.2r0-i386-CD1.iso` 2b1d2b18a14ea1f62302aeb98caf1a7b9191a87c3591a42d8bbf0fe5ef1abf1f, `CD2.iso` a3d59eba4c2975507b86373445c064408c4032867d87e4892b24e3f09663a273: https://cdimage.debian.org/cdimage/archive/older-contrib/2.2/ (MD5 07a087e9…aa2e5 / 31c2a357…483985 match its MD5SUMS). Boot floppies: CD1 `dists/potato/main/disks-i386/2.2.16-2000-07-14/images-1.44/{rescue,root}.bin`
+- `linux/slackware-7.1/tree/`: https://mirrors.slackware.com/slackware/slackware-7.1/ (redirects to mirror.slackbuilds.org); `slakware/` MD5s checked against the tree's lists; FILELIST.TXT 696279a365c7e3f67dc95818081555906c96ffed854cf5c9720242908d2a73cc; `bare-1440.img` f06eedd86980bf5e2a4bfecd9fb64c36a839036bd04ae779b8fa57c8cc7e3336, `color-1440.img` 9b76514fdd58be05ea4ce5855c81cf75f92d8fedde719e41342c25fdbe8d090d (bare.i and color.gz padded to 1474560 bytes)
+- `redhat-6.2-alpha.iso` 09d87644ca47308814ccc54c07e75189eb84d6eb9df2e2539db3b5b4d8e50038 (owner; DEC Alpha, unused)
+- Guests: Slackware 7.1 (kernel 2.2.16, XFree86 3.3.6, KDE 1.1.2; FILELIST.TXT lines 3631, 3687); Debian 2.2r0 (kernel 2.2.17 on the installed system per modprobe paths, XFree86 3.3.6-10, GNOME 1.0.55, Enlightenment 0.16.3, lynx 2.8.3rel.1, exim 3.12); Windows 3.1 3.10.103 on MS-DOS 6.22, Trumpet Winsock 3.0

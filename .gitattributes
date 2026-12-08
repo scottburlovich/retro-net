@@ -1,3 +1,4 @@
 tests/guest/*.BAT -text
 tests/guest/*.TXT -text
 machines/templates/retro/* -text
+machines/templates/win31/* -text

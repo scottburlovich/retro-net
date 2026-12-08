@@ -1,0 +1,52 @@
+# Retro Internet Lab Phase 11.5: XFree86 3.3.6 for the 86Box linux-dialup machine (S3 Trio64V+, PS/2 mouse).
+Section "Files"
+    RgbPath     "/usr/X11R6/lib/X11/rgb"
+    FontPath    "/usr/X11R6/lib/X11/fonts/misc/"
+    FontPath    "/usr/X11R6/lib/X11/fonts/75dpi/:unscaled"
+    FontPath    "/usr/X11R6/lib/X11/fonts/100dpi/:unscaled"
+    FontPath    "/usr/X11R6/lib/X11/fonts/Type1/"
+    FontPath    "/usr/X11R6/lib/X11/fonts/75dpi/"
+    FontPath    "/usr/X11R6/lib/X11/fonts/100dpi/"
+EndSection
+Section "ServerFlags"
+EndSection
+Section "Keyboard"
+    Protocol    "Standard"
+    XkbRules    "xfree86"
+    XkbModel    "pc101"
+    XkbLayout   "us"
+EndSection
+Section "Pointer"
+    Protocol    "PS/2"
+    Device      "/dev/psaux"
+    Emulate3Buttons
+EndSection
+Section "Monitor"
+    Identifier  "Period15"
+    VendorName  "Generic"
+    ModelName   "15in SVGA"
+    HorizSync   31.5-48.5
+    VertRefresh 50-90
+    ModeLine "640x480"   25.175  640  664  760  800   480  491  493  525
+    ModeLine "800x600"   40.00   800  840  968 1056   600  601  605  628 +hsync +vsync
+EndSection
+Section "Device"
+    Identifier  "Trio64V+"
+    VendorName  "S3"
+    BoardName   "Trio64V+"
+    VideoRam    2048
+EndSection
+Section "Screen"
+    Driver      "accel"
+    Device      "Trio64V+"
+    Monitor     "Period15"
+    DefaultColorDepth 16
+    Subsection "Display"
+        Depth       16
+        Modes       "800x600" "640x480"
+    EndSubsection
+    Subsection "Display"
+        Depth       8
+        Modes       "800x600" "640x480"
+    EndSubsection
+EndSection

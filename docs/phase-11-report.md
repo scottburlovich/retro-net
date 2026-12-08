@@ -109,6 +109,20 @@ Findings:
 - The dynamips build packages were purged afterwards, and `libpcap-dev`, which the role had kept since Phase 2, went with them. Runtime libraries are still there; the role's package list puts `libpcap-dev` back at the next install window.
 - The Ansible install-window role now builds the same nojit dynamips from the pinned tag.
 
+## 11.5 More subscriber OSes (D22)
+Owner media and approval: the owner's Windows 3.1 / MS-DOS 6.22 / Trumpet Winsock 3.0 floppy archives, plus Debian 2.2r0 and Slackware 7.1 downloaded with approval. Red Hat 6.2 is blocked (see below).
+
+Windows 3.1 + Trumpet Winsock 3.0 (`tools/win31-build.py`, `tests/t11_win31.py`):
+- The build needs no human input, about 188 s from an empty disk: BIOS, DOS Setup (3 disks), Windows Express Setup (6 disks), then Trumpet from a folder floppy. TRUMPWSK.INI is read back over COM1 to check it (`T11-5-20261208/build/`). Two earlier attempts failed: the floppy was ejected too early, and on a fresh first run Trumpet's Registration dialog took keystrokes. Both are kept as `build-fail1/2`. The screenshots from fail2 showed password characters and were moved to `local/secrets/redacted-evidence/`.
+- T11-5 (`T11-5-20261208/run/`): Trumpet dials 5550142 with MD5-CHAP and gets 10.64.1.10. The NAS pings the guest 5/5 at about 99 ms. TRUMPING sends a DNS query and 4 echo requests, seen on the NAS's pppN. Bye hangs up. CDR: 74 s, connected.
+
+Linux desktops (`tools/linux-build.py`, `docs/runbooks/linux-subscribers.md`; `T11-5L-20261208/`):
+- Slackware 7.1 + KDE 1.1.2: `dialup` gets 10.64.1.10; ping www 4/4 at about 20 ms; lynx shows the home page. KDE's kfm renders www.retronet.test as user dial (`slack/kfm-www.png`). CDR 77.5 s, connected.
+- Debian 2.2 + GNOME 1.0 / Enlightenment: CD1 doesn't boot on this BIOS (2.88 MB emulation, Discrepancy 18), so the install boots the CD's 1.44 MB rescue/root images. Base comes from CD1, GNOME/X/Dialup tasks from CD1+CD2. `dpkg --audit` is clean after base-config's retry. User dial dials (pppd setuid, group dip): 10.64.1.10; ping 4/4 at 22.4 ms average; lynx shows the home page. The GNOME desktop shows the page in a gnome-terminal (`deb/gnome-www.png`). CDR 228 s, connected.
+- Red Hat 6.2: not tested. Red Hat's archive is unreachable, and the owner's ISO is the Alpha build (Discrepancy 19).
+
+Findings: Trumpet's demo lock and its mouse-only licence dialog (Discrepancy 20); COMM.DRV tops out at 19200; Slackware's installed system can't read the virtual floppy, so setup files go on a virtual CD; the Debian console blanks after 10 minutes; leaving a held guest unpaced for longer than LCP echo allows drops the call (redial needed).
+
 ## Closeout
 | Item | Result |
 |---|---|
@@ -119,8 +133,10 @@ Findings:
 | 11.3 shell accounts | passed (T11-3) |
 | 11.9 abuse desk | passed (T11-9) |
 | 11.4 IOS on Dynamips | passed: E8, T9 with IOS R2 (JIT off, see 11.4) |
-| 11.5 more subscriber OSes, 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy, 11.11 historic server OS | not tested: wait for owner media |
+| 11.5 more subscriber OSes | passed: Windows 3.1 + Trumpet (T11-5), Slackware 7.1 KDE and Debian 2.2 GNOME (T11-5L); Red Hat 6.2 blocked (no i386 media) |
+| 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy, 11.11 historic server OS | not tested: wait for owner media |
 | T1-N isolation (after the install window, gns3server restart, phonebook change) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked; lab listeners loopback only (`T11-N-20261208/`) |
+| T1-N isolation (after 11.5: three new subscriber machines) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked (`T11-5N-20261208/`) |
 | Regression | passed: T4-01..04, T7-04s..07, T9-01..06 + T9-N, T6-01..06 (`T11-R-20261208/`). NAS play second run changed=0 |
 | Resources | VM 2 vCPU, 1011/2965 MB used, load 0.73; VM disk 4.5 of 14 GB; SHELL 1.4 MB, NEWS 21 MB, MAIL 20 MB; host 114 GiB free |
 

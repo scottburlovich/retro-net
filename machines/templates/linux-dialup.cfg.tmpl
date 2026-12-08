@@ -1,0 +1,55 @@
+# 86Box v6.0 config template: dial-up-only period Linux desktop subscriber (Phase 11.5: Slackware 7.1, Debian 2.2).
+# Rendered by tools/linux-build.py (@MACHINE_DIR@, @CD@). Same isolation shape as win98-dialup.cfg.tmpl: the only
+# [Network] card is the modem (net_type none), no dial-in listener; the fail-closed launcher re-checks this.
+# Hardware picked for 2000-era XFree86 3.3.6 and Linux 2.2: S3 Trio64V+ (XF86_S3), PS/2 mouse (/dev/psaux),
+# SB16, ATAPI CD-ROM on the secondary master (/dev/hdc), modem on COM2 (/dev/ttyS1). COM1 is the automation port.
+# disk.vhd (2 GB, CHS 4161/16/63, LBA) is created by 86Box on first start.
+[General]
+vid_renderer = qt_software
+scale = 2
+force_43 = 1
+
+[Machine]
+machine = tx97
+cpu_family = pentium_p55c
+cpu_speed = 233333333
+cpu_multi = 3.5
+cpu_use_dynarec = 1
+time_sync = local
+mem_size = 65536
+
+[Video]
+gfxcard = s3_trio64vplus_pci
+
+[Input devices]
+mouse_type = ps2
+
+[Network]
+net_01_card = modem
+net_01_net_type = none
+
+[Sound]
+sndcard = sb16
+
+# "#1" = network card slot 1. port 1 = COM2.
+[Standard Hayes-compliant Modem #1]
+port = 1
+baudrate = 115200
+listen_port = 0
+telnet_mode = 0
+phonebook_file = @MACHINE_DIR@/phonebook.txt
+
+[Hard disks]
+hdd_01_parameters = 63, 16, 4161, 0, ide
+hdd_01_fn = @MACHINE_DIR@/disk.vhd
+hdd_01_vhd_blocksize = 4096
+hdd_01_ide_channel = 0:0
+hdd_01_speed = 1997_5400rpm
+
+[Floppy and CD-ROM drives]
+fdd_01_type = 35_2hd
+fdd_02_type = none
+cdrom_01_parameters = 1, atapi
+cdrom_01_ide_channel = 1:0
+cdrom_01_speed = 32
+cdrom_01_image_path = @CD@

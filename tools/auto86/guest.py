@@ -19,6 +19,27 @@ def ensure_com1_automation(machine):
             text += "\n[Ports (COM & LPT)]\nserial1_device = automation\n"
         open(cfg, "w").write(text)
 
+def award_boot_a_first(a, prompt, seq="A,C"):
+    """TX97 Award BIOS with fresh NVRAM: enter setup, set Boot Sequence (default A,C; e.g. "CDROM,C,A"), save (the
+    default C,A lets a new MBR win over the setup floppy). prompt(text, ms) waits for screen text or fails."""
+    for _ in range(300):
+        a.press("del"); a.cmd("step 100")
+        if a.wait_text("SAVE & EXIT SETUP", 1):
+            break
+    else:
+        prompt("SAVE & EXIT SETUP", 1)
+    a.press("down"); a.press("enter"); prompt("Boot Sequence", 10000)
+    for _ in range(5):
+        a.press("down")
+    for _ in range(12):
+        if a.wait_text(f"Boot Sequence              : {seq} ", 200):
+            break
+        a.press("pgdn")
+    else:
+        prompt(f"Boot Sequence              : {seq} ", 1)
+    a.press("esc"); prompt("SAVE & EXIT SETUP", 10000)
+    a.press("f10"); prompt("(Y/N)", 10000); a.type("Y\n")
+
 class Guest:
     def __init__(self, a, proc, ev):
         self.a, self.proc, self.ev, self.pos = a, proc, ev, 0

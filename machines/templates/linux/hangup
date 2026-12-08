@@ -1,0 +1,3 @@
+#!/bin/sh
+# Hang up RetroNet (period "ppp-off").
+[ -r /var/run/ppp0.pid ] && kill -INT $(cat /var/run/ppp0.pid) && echo "hangup: sent to pppd" || echo "hangup: no link"

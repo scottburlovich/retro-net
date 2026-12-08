@@ -1,0 +1,15 @@
+# /etc/ppp/peers/retronet: dial RetroNet (ISP1) on the 86Box modem (COM2). pppd 2.3.x syntax.
+/dev/ttyS1
+115200
+crtscts
+modem
+lock
+connect "/usr/sbin/chat -v -f /etc/ppp/chat-retronet"
+noipdefault
+defaultroute
+user @PPP_USER@
+remotename retronas
+noauth
+asyncmap 0
+lcp-echo-interval 30
+lcp-echo-failure 4
