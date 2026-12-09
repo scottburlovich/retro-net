@@ -135,7 +135,7 @@ Dominant uncertainty: E1 (sandboxing 86Box) and E2 (transparency).
 - `phase-10-approval.md` (new): NOC and staff apps in a `noc` VM.
 - `phase-7-approval.md`: numbers, BBS, true BUSY.
 - `phase-9-approval.md`: ISP2 and transit.
-- `phase-11-roadmap.md`: further ideas. **11.1, 11.2, 11.3, 11.4, 11.5, 11.8, 11.9, 11.11, 11.12 done 2026-12-08** (`phase-11-report.md`, D17–D23); 11.6, 11.7, 11.10 wait for owner media.
+- `phase-11-roadmap.md`: further ideas. **11.1, 11.2, 11.3, 11.4, 11.5, 11.8, 11.9, 11.11, 11.12 done 2026-12-08; 11.6, 11.10 done 2026-12-09** (`phase-11-report.md`, D17–D25); 11.7 skipped by the owner for now (no Quake data).
 
 Recommended order: **8 → 5 → 10 → 7 → 9 → 11.x**.
 - 8 first, so every later phase is written as code and rebuilt rather than done by hand.

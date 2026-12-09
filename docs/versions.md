@@ -45,6 +45,10 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 - Phase 11.3: retro-shell:1 (`isp/services/shell/`, Alpine digest above): alpine 2.26-r5, irssi 1.4.5-r9, lynx 2.9.3-r0, busybox-extras 1.38.0-r9 (`tests/evidence/T11-3-20261208/window.log`); local image id 15d493d6132f after two offline COPY-layer rebuilds
 - 86Box local build `86Box-local-auto` (Phase 7): b0d8a70 + `tools/modem-sound/modem_sound.patch` + `tools/modem-busy/busy.patch` (patch sha256 95d4f831…edabf), `AUTOMATION=ON`, binary sha256 cb8692f3a18a53242389d44d26712402113aa37523c2b9fa74725c0f68775792. Previous build: `86Box-local-auto-p10`.
 
+## Phase 11.6 period apps and 11.10 web cache
+- Owner media (sha256, `../retro-net-media`, not committed): `Netscape Communicator 4.03 Standard (1997) (ISO).7z` d27e46245b3da104ac420bfa5ffb5f8232b99c2ac3bc942310237b80141b8a3d (setup build 4.03.1.97247, SETUP.INI); `Eudora Pro 2.1.2 for Windows (1995) (3.5-1.44mb).7z` d0ac2d1368e56f64daf37816fa7013c8af1d8f271fc9c01a4e9c0024a127b660 (EUDORA.EXE 706528 bytes, 1995-07-31 per SETUP.INF); `WS_FTP LE.7z` 443bbcaa87bb684b73335cd86555fab39d624d7afcfa064209fd290254ce118e (WS_FTP 5.06 per its About line; WHATSNEW.TXT covers 5.08); `mIRC 5.91.7z` 23ad1f90b8d2e7694056ec1483067f68a6dab7782dd3ec0cc7b18c4a935cfe51 (`T11-6-20261209/media-sha256.txt`)
+- CACHE node: `nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3` (nginx 1.30.8, the pinned image WWW is built on; no new image). Harvest: Wayback Machine `id_` replay, nearest 1999-06-15, `T11-10-20261209/harvest.log`
+
 ## Phase 11.11 historic server (Red Hat 6.2 on QEMU)
 - VM packages (install window 2026-12-08): qemu-system-x86 1:10.0.13+ds-0+deb13u1, qemu-utils 1:10.0.13+ds-0+deb13u1, ipxe-qemu 1.21.1+git20250501.dad20602+dfsg-1 (`T11-11-20261208/qemu-versions.txt`)
 - Guest: Red Hat 6.2 Server class, kernel 2.2.14-5.0, apache 1.3.12-2 (Server header: `Apache/1.3.12 (Unix) (Red Hat/Linux) PHP/3.0.15 mod_perl/1.21`), inetd 0.16-4, sendmail 8.9.3-20 (`rpm -q` on the guest)

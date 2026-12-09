@@ -1,0 +1,14 @@
+# Phase 11.10: sites for the RetroNet Web Cache (tools/archive.py harvest). Corporate, news and organisation
+# front pages only: the Internet Archive's terms rule out collecting personal data, so no personal homepages.
+http://www.yahoo.com/
+http://www.cnn.com/
+http://slashdot.org/
+http://home.netscape.com/
+http://www.altavista.com/
+http://www.microsoft.com/
+http://www.apple.com/
+http://www.amazon.com/
+http://www.ebay.com/
+http://www.spacejam.com/
+http://www.nasa.gov/
+http://www.whitehouse.gov/

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build, extend or delete the lab's GNS3 project "isp1" through the GNS3 2.2 API on 127.0.0.1:3080 (brief §2.1, §6).
 
-  [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66, SHELL .23 (10.65.0.0/24)
+  [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66, SHELL .23, CACHE .8 (10.65.0.0/24)
                                R1 eth2 -- [SW2] -- AAA .12 (FreeRADIUS), DB .54 (PostgreSQL)   (backend 10.65.1.0/24, Phase 5)
                                R1 eth3 -- eth0 [T1 transit AS64600] eth2 -- ROOT .test DNS 10.80.0.53     (Phase 9)
   [Cloud br-isp2-up] -- Fa0/0 [R2 IOS 2621XM AS64602] Fa1/0 -- eth1 T1;  R2 Fa0/1 -- [SW3] -- DNS2 .53, WWW2 .80 (Red Hat 6.2 on QEMU, 11.11) (10.67.0.0/24)
@@ -15,7 +15,7 @@ Images are pinned by digest (docs/versions.md). Node configs come from isp/gns3/
 shortcut: ISP2 and the transit share ISP1's project (one GNS3 project, no cross-project links); split it if the
   topology grows beyond one VM.
 """
-import base64, json, subprocess, sys, time, urllib.error, urllib.request
+import base64, json, os, subprocess, sys, time, urllib.error, urllib.request
 
 API = "http://127.0.0.1:3080/v2"
 NAME = "isp1"
@@ -32,6 +32,7 @@ B = "isp/gns3/isp2/"
 T = "isp/gns3/transit/"
 U = "local/secrets/services-users"  # user:password lines (dialtest = PPP password); example: isp/gns3/isp1/services-users.example
 H = C + "www/html/"
+ARCHIVE = os.path.expanduser("~/RetroLab/build/archive-tree")  # Phase 11.10 (empty until harvested)
 NODES = {
     "Cloud-NAS": {"node_type": "cloud", "properties": {"ports_mapping": [
         {"interface": "br-isp1-up", "name": "br-isp1-up", "port_number": 0, "type": "ethernet"}]}},
@@ -69,6 +70,11 @@ NODES = {
         "etc/retro/readers.conf": C + "news/readers.conf", "etc/network/interfaces": C + "news/interfaces"}),
     "IRC": docker("retro-irc:1", 1, ["/etc/ngircd"], {
         "etc/ngircd/ngircd.conf": C + "irc/ngircd.conf", "etc/network/interfaces": C + "irc/interfaces"}),
+    # Phase 11.10: the RetroNet Web Cache, plain nginx; site files from tools/archive.py tree (never in git)
+    "CACHE": docker(NGINX, 1, ["/etc/nginx/conf.d", "/srv/archive"], {
+        "etc/nginx/conf.d/default.conf": C + "cache/cache.conf", "etc/network/interfaces": C + "cache/interfaces",
+        **{f"srv/archive/{os.path.relpath(os.path.join(r, f), ARCHIVE)}": os.path.join(r, f)
+           for r, _, fs in os.walk(ARCHIVE) for f in fs}}),
     # Phase 11.3: Unix shell box (telnet); accounts from retro-provision
     "SHELL": docker("retro-shell:1", 1, ["/home", "/etc/retro"], {
         "etc/retro/motd": C + "shell/motd", "etc/retro/rules.sh": C + "shell/rules.sh",
@@ -103,7 +109,7 @@ NODES = {
 # (node, adapter, port) pairs
 LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
          (("SW1", 1, 0), ("DNS", 0, 0)), (("SW1", 2, 0), ("WWW", 0, 0)), (("SW1", 3, 0), ("MAIL", 0, 0)),
-         (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0)), (("SW1", 6, 0), ("SHELL", 0, 0)),
+         (("SW1", 4, 0), ("NEWS", 0, 0)), (("SW1", 5, 0), ("IRC", 0, 0)), (("SW1", 6, 0), ("SHELL", 0, 0)), (("SW1", 7, 0), ("CACHE", 0, 0)),
          (("R1", 2, 0), ("SW2", 0, 0)), (("SW2", 1, 0), ("AAA", 0, 0)), (("SW2", 2, 0), ("DB", 0, 0)),
          (("R1", 3, 0), ("T1", 0, 0)), (("T1", 1, 0), ("R2", 1, 0)), (("T1", 2, 0), ("ROOT", 0, 0)),
          (("Cloud-NAS2", 0, 0), ("R2", 0, 0)), (("R2", 0, 1), ("SW3", 0, 0)),
@@ -111,7 +117,7 @@ LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
 # GNS3 link filters (ubridge): historic line speeds on the backbone (Phase 9, T9-07). delay = [ms, jitter ms]
 FILTERS = {(("T1", 1, 0), ("R2", 1, 0)): {"delay": [40, 0]}}
 POS = {"Cloud-NAS": (-300, 0), "R1": (-100, 0), "SW1": (100, 0), "DNS": (300, -160), "WWW": (300, -60),
-       "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240), "SHELL": (300, 340),
+       "MAIL": (300, 40), "NEWS": (300, 140), "IRC": (300, 240), "SHELL": (300, 340), "CACHE": (300, 440),
        "SW2": (-100, 200), "AAA": (-200, 340), "DB": (0, 340),
        "T1": (-100, -260), "ROOT": (100, -380), "R2": (-100, -520), "Cloud-NAS2": (-300, -520),
        "SW3": (100, -620), "DNS2": (300, -680), "WWW2": (300, -560)}

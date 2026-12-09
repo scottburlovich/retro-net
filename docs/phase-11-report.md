@@ -123,6 +123,27 @@ Linux desktops (`tools/linux-build.py`, `docs/runbooks/linux-subscribers.md`; `T
 
 Findings: Trumpet's demo lock and its mouse-only licence dialog (Discrepancy 20); COMM.DRV tops out at 19200; Slackware's installed system can't read the virtual floppy, so setup files go on a virtual CD; the Debian console blanks after 10 minutes; leaving a held guest unpaced for longer than LCP echo allows drops the call (redial needed).
 
+## 11.6 Period apps (D24) — passed
+- **Media:** the owner's Netscape Communicator 4.03 CD, Eudora Pro 2.1.2 floppies, WS_FTP LE and mIRC 5.91 archives (`media-sha256.txt`). The owner accepted the licences, so the automation accepts them.
+- **Build:** `tools/win98-apps.py stage` makes a 19 MiB CD and `install` does the rest offline on a clone of `win98-e2e` in about 10 minutes. COM1 reports all four apps, Netscape's lab home page and mail/news servers, and the WS_FTP RetroNet profile (`build/com1.txt`, `build/*.png`).
+- **Online** (`online/`, `tests/t11_6_online.py`, guest unheld at normal speed): one 3.3-minute call (10.64.1.10, no LCP echo timeouts). Netscape 4.03 loads the RetroNet portal (WWW log: `Mozilla/4.03 [en] (Win95; I)`). mIRC joins #retronet on irc.retronet.test as retro98. Eudora sends itself mail over SMTP and fetches it by POP3 (dovecot: `retr=1`). WS_FTP logs in to ftp.retronet.test and lists `public_html` (`servers.txt`).
+- **Three fixes on the way:**
+  - unbound returned the `ftp.retronet.test` CNAME without the A record and Win98 doesn't follow it, so the name is now an A record (Discrepancy 22).
+  - Netscape's SETUP.EXE returns before InstallShield finishes, so the batch waits for the Start-menu folder setup creates last.
+  - COMMAND.COM cuts batch lines at 127 characters (Discrepancy 23).
+- **Held guests and dial-up:** my first hand test ran the guest held and paused it between steps, so pppd dropped the call on LCP echo. Stepping it tightly also ran its clock at over 200 %. Online tests now always launch unheld.
+- **Third-party login in the mIRC archive:** the archive came from someone's installed copy, and its MIRC.INI held their nick, address and IRC services login. Staging writes lab sections in their place, so none of it reaches the guest, the evidence or git.
+
+## 11.7 Game servers — not tested (owner: "Skip 11.7 for now"; the media folder has texture WADs but no Quake pak0.pak)
+
+## 11.10 RetroNet Web Cache (D25) — passed
+- **Harvest** (`harvest.log`, host only, once): 271 Wayback `id_` requests over about 60 minutes (one at a time, at least 6 s apart; Wayback's own response time set the pace, about 4 a minute). That gave 202 captures from 10 of the 12 listed sites, 860 KB of WARC. Amazon's nearest capture to 1999-06-15 is from 2013, and whitehouse.gov returned nothing, so both are left out. Many images were never archived ("miss" lines).
+- **Replay:** `archive.py tree` writes 249 files, and the new ISP1 node CACHE (pinned nginx, 10.65.0.8, SW1 port 7) serves them through a proxy on :8080. Every site answers with its period title (`replay.txt`). Missing pages get the "Not in the RetroNet Web Cache" page, and `*.test` sites pass through. The index at http://cache.retronet.test/ lists the 10 sites with capture dates (1999-04-27 to 2000-08-15).
+- **Over dial-up** (`online/`, `online-cnn/`, `online-full/`, `tests/t11_10_online.py`, guest unheld): win98-apps runs `D:\PROXY.BAT` (proxy prefs), dials, and Netscape 4.03 shows Yahoo (May 1999), Slashdot (April 1999), CNN (August 2000), the cache index Space Jam (`jam.htm`), the cache index and the lab portals of both ISPs. www.google.com gets the not-cached page.
+- **Netscape quirk:** CNN's never-archived `main.js`, and Space Jam's ad script and the malformed request its ad markup produced, came back as nginx's error pages, and Netscape 4 showed each in place of the page. Only page-like misses get the not-cached page now; anything else comes back empty (Discrepancy 24). Captures split between `www.x` and `x` are found under either name. Space Jam (April 1999) then renders (`online-final/`). One Slashdot ad layer still shows the not-cached box inline.
+- **Containment** (`cache-egress.txt`): CACHE has no route out, outside names are NXDOMAIN, and a proxy request for a non-lab host gets the 404 page. T1-N re-run passed (`T11-10N-20261209/`).
+- New builds get the proxy from `POST.BAT` (it calls `PROXY.BAT`); this machine got it from the test.
+
 ## 11.11 Historic server OS (brief Branch D, D23) — passed
 - **Server:** Red Hat 6.2 "Server System" installed from the owner's CD1 in a modem-less 86Box machine (no NIC), then `setup.sh` from a virtual CD (`isp/gns3/isp2/www-rh62/`). The disk was converted to qcow2 and runs as the GNS3 QEMU node `WWW2` (10.67.0.80) on ISP2's SW3. The Docker nginx WWW2 is kept, stopped and unlinked, as `WWW2-retired`.
 - **QEMU in the VM:** one install window (`window-open.log`, `window-setup.log`, `window-close.log`: VM egress blocked again). TCG only; `-cpu pentium`, 64 MB. Standalone boot test first (snapshot, no NIC): login prompt within 4 minutes (`qemu-standalone-boot.png`).
@@ -145,7 +166,10 @@ Findings: Trumpet's demo lock and its mouse-only licence dialog (Discrepancy 20)
 | 11.4 IOS on Dynamips | passed: E8, T9 with IOS R2 (JIT off, see 11.4) |
 | 11.5 more subscriber OSes | passed: Windows 3.1 + Trumpet (T11-5), Slackware 7.1 KDE, Debian 2.2 GNOME and Red Hat 6.2 KDE (T11-5L) |
 | 11.11 historic server OS | passed: Red Hat 6.2 Apache is ISP2's www on QEMU; T9-01..06 + T9-N, end to end from the Red Hat subscriber (`T11-11-20261208/`) |
-| 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy | not tested: wait for owner media |
+| 11.6 period apps | passed: four apps built unattended, all work over dial-up (`T11-6-20261209/`) |
+| 11.7 game servers | not tested: owner skipped (no Quake data) |
+| 11.10 web cache | passed: 10 period sites harvested once from Wayback, replayed offline by CACHE, browsed in Netscape 4.03 over dial-up (`T11-10-20261209/`) |
+| T1-N isolation (after 11.6/11.10: ftp A record, CACHE node) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked (`T11-10N-20261209/`) |
 | T1-N isolation (after the install window, gns3server restart, phonebook change) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked; lab listeners loopback only (`T11-N-20261208/`) |
 | T1-N isolation (after 11.5: three new subscriber machines) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked (`T11-5N-20261208/`) |
 | T1-N isolation (after Red Hat 6.2) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out (`T11-5N2-20261208/`) |
