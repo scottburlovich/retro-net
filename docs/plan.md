@@ -54,7 +54,7 @@ The brief (`~/Downloads/retro-isp-planning-brief-v2.md`) describes a recreated 1
 ---
 
 ## Phase 0 — Discovery and planning (repo docs only; host read-only) · effort S–M
-1. `git init`, `.gitignore` (images, ROMs, ISOs, `.rec`, pcaps, `local/`, `.env*`), `CLAUDE.md` (brief §0.1 rules + the isolation rule from finding 1).
+1. `git init`, `.gitignore` (images, ROMs, ISOs, `.rec`, pcaps, `local/`, `.env*`), the project rules (brief §0.1 rules + the isolation rule from finding 1).
 2. `docs/research.md`: host inventory (above), media list (filename + SHA-256 only, from paths the owner gives), and the compatibility matrix. Each §5 claim is re-verified against 86Box `net_modem.c`/docs **at tag v6.0**, pppd 2.5.x, socat, UTM 4.5.3 and GNS3 2.2.61, with URL@SHA#line evidence. Each row is marked verified, unverified, or "needs experiment" (E-ID).
 3. `docs/decisions.md`: NAS in one UTM VM; transport socat + localhost forward; isolation mechanism (pending E1); 86Box v6.0; GNS3 2.2.x; FRR (IOS optional); address/number plan (brief §6, transport = localhost); disk budget and checkpoints.
 4. `docs/plan.md` (this plan, refined), `docs/tests.md` (test catalogue), and the Phase 1 approval list (below).

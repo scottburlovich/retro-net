@@ -1,6 +1,6 @@
 # Phase 0 report: Gate G0 (2026-12-04)
 
-Phase 0 is complete. It wrote repo docs only: `git init`, `.gitignore`, `CLAUDE.md`, `docs/{plan,research,decisions,tests,phase-0-report}.md` and `tests/evidence/INDEX.md`. No host configuration was changed, nothing was installed, and no VM was created.
+Phase 0 is complete. It wrote repo docs only: `git init`, `.gitignore`, the project rules, `docs/{plan,research,decisions,tests,phase-0-report}.md` and `tests/evidence/INDEX.md`. No host configuration was changed, nothing was installed, and no VM was created.
 
 ## What Phase 0 established
 - **Isolation is feasible natively, and nothing else enforces it.**

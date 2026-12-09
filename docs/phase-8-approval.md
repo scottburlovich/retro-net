@@ -11,7 +11,7 @@ The same tooling then adds subscribers, takes checkpoints and restores them. Not
 ## Tool choices
 | Need | Choice | Why |
 |---|---|---|
-| Orchestration (host and VM) | **Ansible**: ansible-core 2.21.6 plus `ansible.posix` 2.2.2, `community.general` 13.5.1 and `community.docker` 5.4.0, all already installed (`tooling-packages.txt`) | Idempotent. `--check --diff` is the `--dry-run` CLAUDE.md asks for. Covers both host-side files and the VM over SSH. Nothing new to install. |
+| Orchestration (host and VM) | **Ansible**: ansible-core 2.21.6 plus `ansible.posix` 2.2.2, `community.general` 13.5.1 and `community.docker` 5.4.0, all already installed (`tooling-packages.txt`) | Idempotent. `--check --diff` is the `--dry-run` the project rules ask for. Covers both host-side files and the VM over SSH. Nothing new to install. |
 | VM creation | Existing `make-retrolab-utm.py`, generalized to `make-utm.py <name>` (forwards, memory, disk, isolate from a YAML) | UTM 4.5.3 scripting can't add a display or set port forwards (runbook `nas-setup.md`). No Terraform UTM provider turned up in the registry (`tooling-packages.txt`). |
 | Terraform / Packer | **Not used** | No UTM provider. GNS3 is already built through its own API (`build-isp1.py`), and Terraform state would only duplicate GNS3's. Packer would need a host QEMU install. Revisit if a UTM provider is verified. |
 | Debian install | Preseed through **direct kernel boot**: extract `vmlinuz`/`initrd.gz` from the netinst ISO with `bsdtar`, append `preseed.cfg` to the initrd (`cpio`, `gzip`; both ship with macOS), pass `-kernel/-initrd/-append priority=critical` via UTM's QEMU additional arguments | Avoids remastering the ISO (no xorriso on the host). Experiment E8-1. |
