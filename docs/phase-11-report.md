@@ -123,6 +123,16 @@ Linux desktops (`tools/linux-build.py`, `docs/runbooks/linux-subscribers.md`; `T
 
 Findings: Trumpet's demo lock and its mouse-only licence dialog (Discrepancy 20); COMM.DRV tops out at 19200; Slackware's installed system can't read the virtual floppy, so setup files go on a virtual CD; the Debian console blanks after 10 minutes; leaving a held guest unpaced for longer than LCP echo allows drops the call (redial needed).
 
+## 11.11 Historic server OS (brief Branch D, D23) — passed
+- **Server:** Red Hat 6.2 "Server System" installed from the owner's CD1 in a modem-less 86Box machine (no NIC), then `setup.sh` from a virtual CD (`isp/gns3/isp2/www-rh62/`). The disk was converted to qcow2 and runs as the GNS3 QEMU node `WWW2` (10.67.0.80) on ISP2's SW3. The Docker nginx WWW2 is kept, stopped and unlinked, as `WWW2-retired`.
+- **QEMU in the VM:** one install window (`window-open.log`, `window-setup.log`, `window-close.log`: VM egress blocked again). TCG only; `-cpu pentium`, 64 MB. Standalone boot test first (snapshot, no NIC): login prompt within 4 minutes (`qemu-standalone-boot.png`).
+- **Three problems on the way:** GNS3 attached the disk with no device until `hda_disk_interface: ide` (the BIOS fell through to iPXE); ne2k-pci and then pcnet32 dropped the unpadded short frames QEMU delivers, so ARP never completed (Discrepancy 21). The fix is the RTL8139 NIC. `setup.sh` now replaces the alias, the master was re-run and reconverted, and the old base and overlay were moved aside. QEMU's fallback VNC on 127.0.0.1:5900 was turned off with `-display none`. My early HTTP wait loops also used `curl`, which the VM doesn't have, so they always ran to their timeout; later checks use bash `/dev/tcp`.
+- **Result:** from a fresh overlay, the first HTTP reply comes 51 s after the node starts (`http-clean-base.txt`). `Server: Apache/1.3.12 (Unix) (Red Hat/Linux) PHP/3.0.15 mod_perl/1.21`, title "BlueWave Internet". Ping from DNS2 10/10 at 0.7 ms.
+- **T9** (`t9.txt`): T9-01..06 passed, with T9-02 loading the page from the Red Hat server. T9-N passed: WWW2's QEMU has `-net none`, a single loopback UDP netdev and no non-loopback sockets.
+- **End to end** (`e2e/`): the Red Hat 6.2 KDE subscriber dialed RetroNet (10.64.1.10), pinged www.bluewave.test 3/3 at 160 ms average (modem, plus the 40 ms backbone delay), and lynx shows the BlueWave page and the Apache header. CDR 42.4 s, connected.
+- **Resources:** QEMU idle 5.5 % of one core, 169 MB RSS; base image 425 MB, overlay 14 MB; VM disk 5.7 of 14 GB (`resources.txt`).
+- The installer's default services are kept as a 2000 server would have had them (inetd with telnet/ftp/finger, sendmail, linuxconf). Inside the lab only, root password synthetic.
+
 ## Closeout
 | Item | Result |
 |---|---|
@@ -134,10 +144,12 @@ Findings: Trumpet's demo lock and its mouse-only licence dialog (Discrepancy 20)
 | 11.9 abuse desk | passed (T11-9) |
 | 11.4 IOS on Dynamips | passed: E8, T9 with IOS R2 (JIT off, see 11.4) |
 | 11.5 more subscriber OSes | passed: Windows 3.1 + Trumpet (T11-5), Slackware 7.1 KDE, Debian 2.2 GNOME and Red Hat 6.2 KDE (T11-5L) |
-| 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy, 11.11 historic server OS | not tested: wait for owner media |
+| 11.11 historic server OS | passed: Red Hat 6.2 Apache is ISP2's www on QEMU; T9-01..06 + T9-N, end to end from the Red Hat subscriber (`T11-11-20261208/`) |
+| 11.6 period browsers/apps, 11.7 game servers, 11.10 archive proxy | not tested: wait for owner media |
 | T1-N isolation (after the install window, gns3server restart, phonebook change) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked; lab listeners loopback only (`T11-N-20261208/`) |
 | T1-N isolation (after 11.5: three new subscriber machines) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked (`T11-5N-20261208/`) |
 | T1-N isolation (after Red Hat 6.2) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out (`T11-5N2-20261208/`) |
+| T1-N isolation (after 11.11: install window, gns3server config, QEMU node) | passed: 13/13 dials, 9/9 sandbox denies, 0 packets out; VM egress blocked (`T11-11N-20261208/`) |
 | Regression | passed: T4-01..04, T7-04s..07, T9-01..06 + T9-N, T6-01..06 (`T11-R-20261208/`). NAS play second run changed=0 |
 | Resources | VM 2 vCPU, 1011/2965 MB used, load 0.73; VM disk 4.5 of 14 GB; SHELL 1.4 MB, NEWS 21 MB, MAIL 20 MB; host 114 GiB free |
 

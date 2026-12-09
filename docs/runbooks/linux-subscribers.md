@@ -60,3 +60,12 @@ Run the guest at wall-clock speed (`step N paced`), or the NAS's LCP echo drops 
    - Debian: `~/.xsession` = `exec gnome-session`, `startx`, then gnome-terminal running lynx.
    - Red Hat: console login as dial, `startx`, then `kfmclient openURL http://www.retronet.test/` (DISPLAY :0).
 4. `hangup` → the NAS CDR shows `connected` for the dialtest account.
+
+## Red Hat 6.2 server: ISP2's www.bluewave.test (Phase 11.11, D23)
+1. Machine: `mkdir ~/RetroLab/machines/rh62-www`, then render `machines/templates/linux-server.cfg.tmpl` into it (@MACHINE_DIR@ = that folder, @CD@ = CD1). It has no network card at all. Setup folder: `mkdir -m 700 ~/RetroLab/build/rh62-www-setup` and copy `isp/gns3/isp2/www-rh62/setup.sh` and `isp/gns3/isp2/www/html/index.html` into it.
+2. Boot CD1's `images/boot.img` with A,C. At `boot:` type `text`. English, us, **Install Server System**, Initialize, automatic partitioning, hostname `www.bluewave.test`, mouse as detected, US/Eastern **with** "Hardware clock set to GMT" (QEMU's RTC is UTC), root password `GUEST_ROOT_PASS`, no user. No package or network screens follow; LILO goes to the MBR in linear mode. No boot disk, eject the floppy, reboot.
+3. As root: `mount -t iso9660 -o ro /dev/hdc /mnt/floppy && sh /mnt/floppy/setup.sh` prints `RETRO-RH62-WWW-SETUP-OK`. Then `halt`.
+4. Image: copy `disk.vhd` into the VM (`/var/tmp`), then `sudo -u gns3 qemu-img convert -f vpc -O qcow2 /var/tmp/rh62-www.vhd /var/lib/gns3/images/QEMU/rh62-www.qcow2` (needs the Phase 11.11 install-window packages).
+5. `python3 isp/gns3/build-isp1.py up` creates the QEMU `WWW2` node (RTL8139 NIC, IDE disk, linked clone). It answers HTTP about 50 s after start. Check with `exec 3<>/dev/tcp/10.67.0.80/80` from the VM (it has no curl), then run `labctl test t9`.
+- Replacing the base image under a running linked clone breaks the overlay: stop the node, move its `project-files/qemu/<id>/hda_disk.qcow2` and the old base aside, convert, then start the node (GNS3 recreates the overlay).
+- Console for debugging: the node has none. The QEMU monitor (127.0.0.1 inside the VM, port in `ss -lntp`) takes `screendump /tmp/x.ppm` and `sendkey`.

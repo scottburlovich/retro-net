@@ -20,7 +20,8 @@
     name: [ppp, socat, busybox-static, nftables, tcpdump, python3, docker.io, docker-cli, pipx, git,
            build-essential, libpcap-dev, libcap2-bin, libssl-dev, pkg-config, freeradius-utils,
            snmpd, softflowd, rsyslog,  # Phase 10: NOC data sources
-           lrzsz]  # Phase 7: ZMODEM for the BBS file area (sz)
+           lrzsz,  # Phase 7: ZMODEM for the BBS file area (sz)
+           qemu-system-x86, qemu-utils, ipxe-qemu]  # Phase 11.11: GNS3 QEMU node (TCG) for the Red Hat 6.2 server; ipxe-qemu has the NIC option ROMs
 
 - name: pppd source tarball (checked on the host before it is copied in)
   ansible.builtin.copy:

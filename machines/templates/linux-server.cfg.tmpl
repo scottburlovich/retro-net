@@ -1,0 +1,40 @@
+# 86Box v6.0 config template: period Linux *server* install machine (Phase 11.11: Red Hat 6.2 as www.bluewave.test).
+# No network card at all (not even the modem): the OS is installed here, then the disk moves to a GNS3 QEMU node.
+# Same hardware otherwise as linux-dialup.cfg.tmpl; disk.vhd (2 GB, CHS 4161/16/63) is created by 86Box on first start.
+[General]
+vid_renderer = qt_software
+scale = 2
+force_43 = 1
+
+[Machine]
+machine = tx97
+cpu_family = pentium_p55c
+cpu_speed = 233333333
+cpu_multi = 3.5
+cpu_use_dynarec = 1
+time_sync = local
+mem_size = 65536
+
+[Video]
+gfxcard = s3_trio64vplus_pci
+
+[Input devices]
+mouse_type = ps2
+
+[Sound]
+sndcard = sb16
+
+[Hard disks]
+hdd_01_parameters = 63, 16, 4161, 0, ide
+hdd_01_fn = @MACHINE_DIR@/disk.vhd
+hdd_01_vhd_blocksize = 4096
+hdd_01_ide_channel = 0:0
+hdd_01_speed = 1997_5400rpm
+
+[Floppy and CD-ROM drives]
+fdd_01_type = 35_2hd
+fdd_02_type = none
+cdrom_01_parameters = 1, atapi
+cdrom_01_ide_channel = 1:0
+cdrom_01_speed = 32
+cdrom_01_image_path = @CD@

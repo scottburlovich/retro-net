@@ -45,6 +45,11 @@ Recorded 2026-12-06 during the Phase 2 install window. Containers are referenced
 - Phase 11.3: retro-shell:1 (`isp/services/shell/`, Alpine digest above): alpine 2.26-r5, irssi 1.4.5-r9, lynx 2.9.3-r0, busybox-extras 1.38.0-r9 (`tests/evidence/T11-3-20261208/window.log`); local image id 15d493d6132f after two offline COPY-layer rebuilds
 - 86Box local build `86Box-local-auto` (Phase 7): b0d8a70 + `tools/modem-sound/modem_sound.patch` + `tools/modem-busy/busy.patch` (patch sha256 95d4f831…edabf), `AUTOMATION=ON`, binary sha256 cb8692f3a18a53242389d44d26712402113aa37523c2b9fa74725c0f68775792. Previous build: `86Box-local-auto-p10`.
 
+## Phase 11.11 historic server (Red Hat 6.2 on QEMU)
+- VM packages (install window 2026-12-08): qemu-system-x86 1:10.0.13+ds-0+deb13u1, qemu-utils 1:10.0.13+ds-0+deb13u1, ipxe-qemu 1.21.1+git20250501.dad20602+dfsg-1 (`T11-11-20261208/qemu-versions.txt`)
+- Guest: Red Hat 6.2 Server class, kernel 2.2.14-5.0, apache 1.3.12-2 (Server header: `Apache/1.3.12 (Unix) (Red Hat/Linux) PHP/3.0.15 mod_perl/1.21`), inetd 0.16-4, sendmail 8.9.3-20 (`rpm -q` on the guest)
+- `~/RetroLab/machines/rh62-www/disk.vhd` 7353064c9afea3b3550356bab305e3898a08f72a3541d64866ec924fb62bdda4 → `/var/lib/gns3/images/QEMU/rh62-www.qcow2` c12d9ea0968931c933422703b714fb2aa0c65ccb200e6d06a04bc42f1c91b044 (2147475456 bytes virtual). The first conversion, with the ne2k-pci alias, is kept as `rh62-www.qcow2.old-ne2k`
+
 ## Phase 11.5 subscriber media (sha256; owner folder `../retro-net-media`, not committed)
 - `Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5).7z` 3e5916663284e39e793ef1dbec61c7893b20ece3a7a2847946f0b6624603d76f (owner)
 - `Microsoft Windows 3.1 (3.10.103) (3.5).7z` 1669bd0a505024ed1b852c1d77a71fcbcbd6dcf4fddd78163e780c7778225cd5 (owner)

@@ -19,3 +19,8 @@ images_path = /var/lib/gns3/images
 configs_path = /var/lib/gns3/configs
 appliances_path = /var/lib/gns3/appliances
 report_errors = False
+
+; Phase 11.11: QEMU nodes are x86 guests on an arm64 VM, so TCG only (no /dev/kvm)
+[Qemu]
+enable_hardware_acceleration = False
+require_hardware_acceleration = False

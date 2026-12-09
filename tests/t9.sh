@@ -90,14 +90,21 @@ t9n() {
     r2=$(ios "show ip route 0.0.0.0" "ping 1.1.1.1 repeat 2 timeout 1" "ping 10.0.2.2 repeat 2 timeout 1")
     echo "T9-N detail: R2 $(echo "$r2" | grep -c 'not in table') of 1 'no default'; pings $(echo "$r2" | grep -o 'Success rate is [0-9]* percent' | tr '\n' ' ')"
     echo "$r2" | grep -q "not in table" && [ "$(echo "$r2" | grep -c 'Success rate is 0 percent')" = 2 ] || open="$open R2"
-    for n in T1 ROOT DNS2 WWW2; do
+    # WWW2 (Phase 11.11) is a QEMU guest, not a container: its only NIC must be the GNS3 UDP tunnel on loopback
+    # (no user/tap netdev, -net none), and the process may listen on loopback only; its traffic then meets R2's checks
+    q=$(ps -eo args | grep "[q]emu-system-i386 -name WWW2")
+    ql=$(ss -lntup | grep qemu-system | grep -vc " 127.0.0.1:")
+    echo "T9-N detail: WWW2 qemu netdevs: $(echo "$q" | grep -o -- "-netdev [^ ]*" | tr '\n' ' '); -net none: $(echo "$q" | grep -c -- "-net none"); non-loopback sockets: $ql"
+    [ -n "$q" ] && echo "$q" | grep -q -- "-net none" && [ "$(echo "$q" | grep -o -- "-netdev [^ ]*" | grep -vc "^-netdev socket,id=gns3-0,udp=127.0.0.1:[0-9]*,localaddr=127.0.0.1:[0-9]*$")" = 0 ] \
+        && [ "$ql" = 0 ] || open="$open WWW2-qemu"
+    for n in T1 ROOT DNS2; do
         pid=$(docker inspect -f '{{.State.Pid}}' "GNS3.$n.$PROJ")
         for t in 1.1.1.1:80 1.1.1.1:53 10.0.2.2:22 10.0.2.3:53 10.99.0.30:22; do
             nsenter -t "$pid" -n timeout 4 bash -c "exec 3<>/dev/tcp/${t%:*}/${t#*:}" 2>/dev/null && open="$open $n->$t"
         done
         echo "T9-N detail: $n default routes: $(nsenter -t "$pid" -n ip route | grep -c default)"
     done
-    [ -z "$open" ] && res T9-N "PASS no new container reaches 1.1.1.1, the QEMU host/DNS or the NOC" || res T9-N "FAIL open:$open"
+    [ -z "$open" ] && res T9-N "PASS no new container reaches 1.1.1.1, the QEMU host/DNS or the NOC; WWW2 QEMU has only its GNS3 tunnel" || res T9-N "FAIL open:$open"
 }
 
 case "${1:-all}" in

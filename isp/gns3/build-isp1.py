@@ -4,7 +4,7 @@
   [Cloud br-isp1-up] -- eth0 [R1 FRR] eth1 -- [SW1] -- DNS .53, WWW+FTP .80, MAIL .25, NEWS .119, IRC .66, SHELL .23 (10.65.0.0/24)
                                R1 eth2 -- [SW2] -- AAA .12 (FreeRADIUS), DB .54 (PostgreSQL)   (backend 10.65.1.0/24, Phase 5)
                                R1 eth3 -- eth0 [T1 transit AS64600] eth2 -- ROOT .test DNS 10.80.0.53     (Phase 9)
-  [Cloud br-isp2-up] -- Fa0/0 [R2 IOS 2621XM AS64602] Fa1/0 -- eth1 T1;  R2 Fa0/1 -- [SW3] -- DNS2 .53, WWW2 .80 (10.67.0.0/24)
+  [Cloud br-isp2-up] -- Fa0/0 [R2 IOS 2621XM AS64602] Fa1/0 -- eth1 T1;  R2 Fa0/1 -- [SW3] -- DNS2 .53, WWW2 .80 (Red Hat 6.2 on QEMU, 11.11) (10.67.0.0/24)
 
 Usage: build-isp1.py [--dry-run] up | down      (run from the repo root; auth from local/secrets/gns3.env)
   up    creates the project, or reconciles an existing one: adds missing nodes and links, sets adapter counts, and
@@ -93,10 +93,12 @@ NODES = {
     "DNS2": docker(DNS, 1, ["/etc/unbound"], {"etc/unbound/unbound.conf": B + "dns/unbound.conf",
                                               "etc/unbound/root.hints": B + "dns/root.hints",
                                               "etc/network/interfaces": B + "dns/interfaces"}),
-    "WWW2": docker("retro-www:1", 1, ["/etc/nginx/conf.d", "/usr/share/nginx/html", "/home", "/etc/retro"], {
-        "etc/nginx/conf.d/default.conf": B + "www/default.conf", "usr/share/nginx/html/index.html": B + "www/html/index.html",
-        "etc/retro/vsftpd.conf": B + "www/vsftpd.conf", "etc/retro/users": B + "www/users",
-        "etc/network/interfaces": B + "www/interfaces"}),
+    # Phase 11.11 (D23): www.bluewave.test is a Red Hat 6.2 server (Apache 1.3.12) installed in 86Box, on QEMU TCG.
+    # No console; its only NIC is the GNS3 link to SW3. The Docker WWW2 it replaced is kept as "WWW2-retired".
+    "WWW2": {"node_type": "qemu", "console_type": "none", "properties": {
+        "qemu_path": "/usr/bin/qemu-system-i386", "platform": "i386", "hda_disk_image": "rh62-www.qcow2", "hda_disk_interface": "ide", "ram": 64,
+        "cpus": 1, "adapters": 1, "adapter_type": "rtl8139", "options": "-cpu pentium -display none", "linked_clone": True,
+        "on_close": "power_off"}},
 }
 # (node, adapter, port) pairs
 LINKS = [(("Cloud-NAS", 0, 0), ("R1", 0, 0)), (("R1", 1, 0), ("SW1", 0, 0)),
