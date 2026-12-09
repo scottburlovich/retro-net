@@ -6,7 +6,7 @@
   labctl window open|close [NAME]                 install window: Isolate off/on, restart, wait for SSH
   labctl vm build NAME                            new VM from the Debian ISO with a preseeded unattended install
   labctl nas | window-setup [--host H]            Ansible: offline NAS config | install-window packages and builds
-  labctl topology up|down                         GNS3 ISP1 project (isp/gns3/build-isp1.py)
+  labctl topology up|down                         GNS3 ISP1 project (isp/gns3/build-isp1.py); down DELETES the project and its volumes (NOC/RADIUS DB): to pause, stop the VM
   labctl subscriber add NAME --from DIR [--baud N]  APFS-clone a machine, own phonebook, baud
   labctl phonebooks                               machines/templates/phonebook.txt to every machine (old: .bak)
   labctl checkpoint NAME | restore NAME            D8: all machines stopped; restore moves live copies aside
