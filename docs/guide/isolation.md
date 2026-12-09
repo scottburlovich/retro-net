@@ -57,4 +57,4 @@ lifts isolation, installs pinned packages, and closes again. Daily operation nev
 Results and their evidence (packet captures, logs and screenshots) are kept under `tests/evidence/` on the Mac,
 and each run is recorded in [`tests/evidence/INDEX.md`](../../tests/evidence/INDEX.md).
 
-Next: [Building and operating the lab](operating.md).
+Next: [Operating the lab](operating.md). Installation is in the [README](../../README.md#installation).

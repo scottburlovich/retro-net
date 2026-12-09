@@ -9,7 +9,7 @@ Start here to understand how the lab works and how to run it.
 3. [Subscriber machines](guide/subscribers.md)
 4. [Running the ISP: the NOC](guide/noc.md)
 5. [Isolation and safety](guide/isolation.md)
-6. [Building and operating the lab](guide/operating.md)
+6. [Operating the lab](guide/operating.md)
 
 ## Runbooks
 
